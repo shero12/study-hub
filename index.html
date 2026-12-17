@@ -1,0 +1,2580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>December Progress Treasure Map &amp; Weekly Sequence Swimlanes</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+            serif: ['"Cinzel"', 'Georgia', 'serif'],
+          },
+          colors: {
+            dusty: {
+              DEFAULT: '#96858F',
+              dark: '#7A6873',
+              light: '#F3EFF1',
+            },
+            lavendar: {
+              DEFAULT: '#6D7993',
+              dark: '#545F77',
+              light: '#EDF0F5',
+            },
+            overcast: {
+              DEFAULT: '#9099A2',
+              dark: '#6F7882',
+              light: '#F0F2F4',
+            },
+            paper: {
+              DEFAULT: '#D5D5D5',
+              cream: '#FAF8F5',
+              parchment: '#F3EFE6',
+            },
+            ink: {
+              DEFAULT: '#242933',
+              muted: '#525A69',
+            },
+            done: {
+              bg: '#E3F1E7',
+              border: '#6EA380',
+              text: '#1E4D32',
+              accent: '#2E7D52',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #FAF8F5;
+      color: #242933;
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .font-cinzel {
+      font-family: 'Cinzel', Georgia, serif;
+    }
+
+    .task-card {
+      border-radius: 12px;
+      transition: transform 0.16s ease, box-shadow 0.16s ease, background-color 0.2s ease, border-color 0.2s ease;
+      user-select: none;
+    }
+
+    .task-card:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(36, 41, 51, 0.06);
+    }
+
+    .task-card.is-done {
+      background-color: #E3F1E7 !important;
+      border-color: #6EA380 !important;
+      color: #1E4D32 !important;
+    }
+
+    .task-card.is-done .task-label {
+      text-decoration: line-through;
+      text-decoration-color: rgba(30, 77, 50, 0.5);
+      opacity: 0.92;
+    }
+
+    .progress-fill {
+      transition: width 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .ring-transition {
+      transition: stroke-dashoffset 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .swimlane-scroll::-webkit-scrollbar {
+      height: 8px;
+    }
+    .swimlane-scroll::-webkit-scrollbar-track {
+      background: #EFECE6;
+      border-radius: 9999px;
+    }
+    .swimlane-scroll::-webkit-scrollbar-thumb {
+      background: #9099A2;
+      border-radius: 9999px;
+    }
+    .swimlane-scroll::-webkit-scrollbar-thumb:hover {
+      background: #6D7993;
+    }
+
+    .canvas-drag-over {
+      outline: 4px dashed #6D7993;
+      outline-offset: -10px;
+      filter: brightness(0.95);
+    }
+
+    #treasureCanvas {
+      touch-action: none;
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-16">
+
+  <!-- Inline Self-Contained Bundle Holder (populated automatically upon Download Self-Contained HTML) -->
+  <script id="embedded-bundle" type="application/json">{}</script>
+
+  <!-- Non-Blocking Toast Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- 1. TOP STICKY COMMAND HEADER -->
+  <header class="sticky top-0 z-40 bg-paper-cream/95 backdrop-blur-md border-b border-paper shadow-xs">
+    <div class="max-w-[1560px] mx-auto px-3 sm:px-6 py-3 space-y-2.5">
+      <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3">
+        <!-- Left: Live SVG Progress Ring + Title -->
+        <div class="flex items-center gap-3.5">
+          <div class="relative w-14 h-14 shrink-0 flex items-center justify-center bg-paper-parchment rounded-2xl border border-paper shadow-2xs" title="Overall Weekly Completion">
+            <svg class="w-12 h-12 -rotate-90" viewBox="0 0 48 48">
+              <circle cx="24" cy="24" r="19" fill="none" stroke="#E2DDD3" stroke-width="4.5"></circle>
+              <circle id="overall-ring-circle" class="ring-transition" cx="24" cy="24" r="19" fill="none" stroke="#2E7D52" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="119.38" stroke-dashoffset="119.38"></circle>
+            </svg>
+            <span id="overall-ring-text" class="absolute text-[11px] font-bold text-ink">0%</span>
+          </div>
+
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h1 class="font-cinzel text-base sm:text-xl lg:text-2xl font-bold tracking-tight text-ink">
+                December Progress Treasure Map
+              </h1>
+              <span id="overall-task-badge" class="px-2.5 py-0.5 rounded-full bg-done-bg border border-done-border text-done-text text-[11px] font-bold">
+                0 / 0 tasks
+              </span>
+            </div>
+            <p class="text-[11px] sm:text-xs font-semibold tracking-wider text-lavendar-dark uppercase mt-0.5">
+              DECEMBER 13–19, 2026 • WEEKLY SEQUENCE SWIMLANES &amp; REALISTIC MAP STUDIO
+            </p>
+          </div>
+        </div>
+
+        <!-- Center & Right: View Switcher + Self-Contained HTML Bundler + Data Controls -->
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Segmented View Switcher -->
+          <div class="inline-flex items-center p-1 rounded-xl bg-paper-parchment border border-paper" role="tablist" aria-label="Workspace View Switcher">
+            <button type="button" data-view="focus" class="view-tab-btn px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer bg-dusty text-white shadow-2xs">
+              Map + Today Focus
+            </button>
+            <button type="button" data-view="swimlanes" class="view-tab-btn px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer text-ink-muted hover:text-ink">
+              Weekly Swimlanes
+            </button>
+            <button type="button" data-view="all" class="view-tab-btn px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer text-ink-muted hover:text-ink">
+              All Together
+            </button>
+          </div>
+
+          <!-- Primary Offline Bundler & Action Controls -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" id="btn-download-bundle" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-done-accent hover:bg-[#236340] text-white text-xs font-bold shadow-2xs transition cursor-pointer" title="Download 100% offline HTML with realistic map and progress permanently embedded">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"/></svg>
+              Download Self-Contained HTML
+            </button>
+
+            <button type="button" id="btn-open-add" class="px-3 py-2 rounded-xl bg-lavendar hover:bg-lavendar-dark text-white text-xs font-bold shadow-2xs transition cursor-pointer">
+              + Add Task
+            </button>
+
+            <button type="button" id="btn-export" class="px-2.5 py-2 rounded-xl bg-white hover:bg-paper-parchment text-ink border border-paper text-xs font-semibold transition cursor-pointer" title="Export JSON Backup">
+              Export JSON
+            </button>
+
+            <label class="px-2.5 py-2 rounded-xl bg-white hover:bg-paper-parchment text-ink border border-paper text-xs font-semibold transition cursor-pointer" title="Import JSON Backup">
+              Import
+              <input type="file" id="input-import" accept=".json" class="hidden" />
+            </label>
+
+            <button type="button" id="btn-open-reset" class="px-2.5 py-2 rounded-xl bg-white hover:bg-dusty-light text-dusty-dark border border-paper text-xs font-semibold transition cursor-pointer" title="Reset Demo State">
+              Reset
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Mini Progress Strip: Today (Sun 13) + 5 Expeditions -->
+      <div id="command-progress-pills" class="flex items-center gap-2 overflow-x-auto pb-0.5"></div>
+    </div>
+  </header>
+
+  <main class="max-w-[1560px] mx-auto px-3 sm:px-6 pt-5 sm:pt-6 space-y-6">
+
+    <!-- 2. INTERACTIVE REALISTIC TREASURE MAP & TODAY FOCUS WORKSPACE -->
+    <section id="section-map-workspace" aria-label="Interactive Treasure Map Studio" class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+
+      <!-- LEFT (8 cols): 1376x1024 HTML5 <canvas id="treasureCanvas"> Studio -->
+      <div class="xl:col-span-8 bg-white border border-paper rounded-2xl shadow-xs p-3.5 sm:p-5 space-y-3.5">
+        <!-- Canvas Toolbar -->
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 pb-3 border-b border-paper">
+          <div>
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="font-cinzel text-sm sm:text-base font-bold text-ink tracking-wide">
+                Treasure Map Canvas (1376 × 1024)
+              </h2>
+              <span id="map-source-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-paper-parchment text-ink-muted border border-paper">
+                Blueprint Grid Ready • Load Realistic Map
+              </span>
+            </div>
+            <p class="text-[11px] text-ink-muted mt-0.5">
+              Hover or click any of the 20 calibrated waypoints • Drag &amp; drop or paste (<kbd class="px-1 py-0.2 bg-paper-cream border border-paper rounded text-[10px] font-bold">Ctrl+V</kbd>) your realistic JPEG anytime.
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5">
+            <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-dusty hover:bg-dusty-dark text-white text-xs font-bold shadow-2xs transition cursor-pointer">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/></svg>
+              Load Map Image
+              <input type="file" id="input-map-image" accept="image/*" class="hidden" />
+            </label>
+
+            <button type="button" id="btn-toggle-edit-points" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-lavendar-light hover:bg-lavendar text-lavendar-dark hover:text-white border border-lavendar/35 text-xs font-bold transition cursor-pointer">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L6.832 19.82a4.5 4.5 0 01-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 011.13-1.897L16.863 4.487zm0 0L19.5 7.125"/></svg>
+              <span id="edit-points-label">Draw / Move Points</span>
+            </button>
+
+            <div class="inline-flex items-center gap-1 bg-paper-cream border border-paper rounded-xl px-2 py-1.5">
+              <label for="select-overlay-mode" class="text-[10px] font-bold uppercase text-ink-muted">Overlay:</label>
+              <select id="select-overlay-mode" class="bg-transparent text-xs font-bold text-ink focus:outline-none cursor-pointer">
+                <option value="smart">Smart Pins &amp; Pulses</option>
+                <option value="minimal">Minimal Dots</option>
+                <option value="pure">Pure Artwork Only</option>
+              </select>
+            </div>
+
+            <button type="button" id="btn-export-png" class="px-2.5 py-1.5 rounded-xl bg-overcast-light hover:bg-overcast text-ink hover:text-white border border-overcast/35 text-xs font-bold transition cursor-pointer">
+              Export Annotated PNG
+            </button>
+          </div>
+        </div>
+
+        <!-- Draw / Move Points Helper Banner -->
+        <div id="edit-points-banner" class="hidden rounded-xl bg-lavendar-light border border-lavendar/40 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2 font-bold text-lavendar-dark">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-ping"></span>
+            <span>Draw / Move Points ON: Drag any waypoint pin to adjust its coordinates, or click empty map space to add a custom waypoint.</span>
+          </div>
+          <span id="canvas-cursor-coords" class="font-mono text-[11px] font-bold px-2 py-0.5 rounded-lg bg-white border border-lavendar/30 text-ink">
+            (0.500, 0.500)
+          </span>
+        </div>
+
+        <!-- 1376x1024 Aspect-Ratio HTML5 Canvas Frame -->
+        <div id="canvas-wrapper" class="relative w-full overflow-hidden rounded-2xl border-2 border-dusty/45 bg-paper-parchment shadow-sm" style="aspect-ratio: 1376 / 1024;">
+          <canvas id="treasureCanvas"></canvas>
+
+          <!-- Centered Glassmorphism Loader Card (shown until realistic map JPEG is loaded/cached) -->
+          <div id="map-loader-overlay" class="absolute inset-0 z-10 flex items-center justify-center p-4 sm:p-6 pointer-events-none">
+            <div class="pointer-events-auto max-w-md w-full rounded-2xl bg-[#FAF8F5]/92 backdrop-blur-md border border-dusty/55 shadow-xl p-5 sm:p-6 text-center space-y-3.5">
+              <div class="mx-auto w-12 h-12 rounded-2xl bg-dusty-light border border-dusty/40 flex items-center justify-center text-dusty-dark">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 6.75V15m6-6v8.25m.503 3.498l4.875-2.437c.381-.19.622-.58.622-1.006V4.82c0-.836-.88-1.38-1.628-1.006l-3.869 1.934c-.317.159-.69.159-1.006 0L9.503 3.252a1.125 1.125 0 00-1.006 0L3.622 5.689C3.24 5.88 3 6.27 3 6.695V19.18c0 .836.88 1.38 1.628 1.006l3.869-1.934c.317-.159.69-.159 1.006 0l4.994 2.497c.317.158.69.158 1.006 0z" />
+                </svg>
+              </div>
+              <div class="space-y-1.5">
+                <h3 class="font-cinzel text-base sm:text-lg font-bold text-ink">
+                  Load Your Realistic Treasure Map Artwork
+                </h3>
+                <p class="text-xs text-ink-muted leading-relaxed">
+                  Select, drag &amp; drop, or paste (<kbd class="px-1.5 py-0.5 rounded bg-white border border-paper font-mono text-[10px] font-bold text-ink">Ctrl+V</kbd>) <span class="font-semibold text-ink">Gemini_Generated_Image_1q5grx1q5grx1q5g_3.jpeg</span> once — it auto-saves in your browser and unlocks 1-click Self-Contained HTML export.
+                </p>
+              </div>
+              <div class="pt-1 flex flex-col sm:flex-row items-center justify-center gap-2">
+                <button type="button" id="btn-hero-choose-map" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-dusty hover:bg-dusty-dark text-white text-xs font-bold shadow-sm transition cursor-pointer">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/></svg>
+                  Choose Map Image (JPEG/PNG)
+                </button>
+                <button type="button" id="btn-dismiss-loader" class="w-full sm:w-auto px-3.5 py-2.5 rounded-xl bg-white hover:bg-paper-parchment text-ink-muted hover:text-ink border border-paper text-xs font-semibold transition cursor-pointer">
+                  Explore Blueprint Grid
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Island Selector Bar -->
+        <div id="island-quick-bar" class="flex flex-wrap items-center gap-2 pt-0.5"></div>
+      </div>
+
+      <!-- RIGHT (4 cols): Island Trail Inspector + Today's Execution Queue -->
+      <aside class="xl:col-span-4 space-y-5">
+        <!-- Card A: Selected Island Trail Inspector -->
+        <div id="expedition-inspector-card" class="bg-white border border-paper rounded-2xl shadow-xs p-4 sm:p-5 space-y-3.5"></div>
+
+        <!-- Card B: Today's Execution Queue (Sun, Dec 13) -->
+        <div id="today-focus-card" class="bg-white border border-paper rounded-2xl shadow-xs p-4 sm:p-5 space-y-3.5"></div>
+      </aside>
+    </section>
+
+    <!-- 3. FULL 5-PHASE x 7-DAY SEQUENCE SWIMLANES & REFLECTION LOGS -->
+    <section id="section-swimlanes-workspace" aria-label="Weekly Sequence Swimlanes" class="space-y-6">
+      <div class="bg-white border border-paper rounded-2xl shadow-xs overflow-hidden">
+        <!-- Swimlane Filter Strip -->
+        <div class="px-4 sm:px-6 py-3.5 bg-paper-parchment/60 border-b border-paper flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-cinzel text-sm font-bold text-ink mr-1">Sequence Matrix:</span>
+            <button type="button" data-filter="all" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer bg-lavendar text-white">
+              All 7 Days
+            </button>
+            <button type="button" data-filter="today" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer bg-white text-ink border border-paper hover:bg-dusty-light">
+              Focus Sun 13
+            </button>
+            <button type="button" data-filter="remaining" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer bg-white text-ink border border-paper hover:bg-dusty-light">
+              Remaining Only
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-ink-muted">
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs bg-dusty"></span>Dusty (#96858F)</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs bg-lavendar"></span>Lavendar (#6D7993)</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs bg-overcast"></span>Overcast (#9099A2)</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs bg-done-bg border border-done-border"></span>Done (#E3F1E7)</span>
+          </div>
+        </div>
+
+        <!-- Horizontal Scroll Wrapper for 7-Column Matrix -->
+        <div class="swimlane-scroll overflow-x-auto">
+          <div id="swimlane-matrix" class="min-w-[1180px]"></div>
+        </div>
+      </div>
+
+      <!-- Auto-Saving Weekly Notes, Blockers & Fatigue Reflection Fields -->
+      <div class="bg-white border border-paper rounded-2xl shadow-xs p-4 sm:p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 mb-4 border-b border-paper">
+          <div>
+            <h2 class="font-cinzel text-base sm:text-lg font-bold text-ink">
+              Weekly Notes, Blockers &amp; Fatigue Log
+            </h2>
+            <p class="text-xs text-ink-muted">Auto-saves immediately to localStorage as you type.</p>
+          </div>
+          <span id="notes-status" class="text-xs font-bold text-done-accent">✓ Auto-saved locally</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="flex flex-col bg-paper-cream border border-paper rounded-xl p-3.5">
+            <label for="note-takeaways" class="text-xs font-bold uppercase tracking-wider text-dusty-dark mb-2">
+              Weekly Notes &amp; Lesson Takeaways
+            </label>
+            <textarea
+              id="note-takeaways"
+              rows="5"
+              placeholder="Record Java W2 wins, Fiqh L002/L003 insights, or AWS SAA-C03 takeaways..."
+              class="w-full flex-1 bg-white border border-paper rounded-xl p-3 text-xs sm:text-sm text-ink focus:outline-none focus:border-dusty resize-y"
+            ></textarea>
+          </div>
+
+          <div class="flex flex-col bg-paper-cream border border-paper rounded-xl p-3.5">
+            <label for="note-blockers" class="text-xs font-bold uppercase tracking-wider text-lavendar-dark mb-2">
+              Blockers &amp; Friction Points
+            </label>
+            <textarea
+              id="note-blockers"
+              rows="5"
+              placeholder="Log schedule friction, post-shift fatigue, or distractions..."
+              class="w-full flex-1 bg-white border border-paper rounded-xl p-3 text-xs sm:text-sm text-ink focus:outline-none focus:border-lavendar resize-y"
+            ></textarea>
+          </div>
+
+          <div class="flex flex-col bg-paper-cream border border-paper rounded-xl p-3.5">
+            <label for="note-improvements" class="text-xs font-bold uppercase tracking-wider text-overcast-dark mb-2">
+              Fatigue &amp; Next-Week Improvements
+            </label>
+            <textarea
+              id="note-improvements"
+              rows="5"
+              placeholder="Track 9:30 PM bedtime consistency, energy levels, and adjustments for Dec 20–26..."
+              class="w-full flex-1 bg-white border border-paper rounded-xl p-3 text-xs sm:text-sm text-ink focus:outline-none focus:border-overcast resize-y"
+            ></textarea>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ADD CUSTOM WAYPOINT MODAL -->
+  <div id="add-point-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-ink/45 backdrop-blur-[1px] p-4">
+    <div class="bg-white border border-paper rounded-2xl shadow-xl max-w-md w-full p-5 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-paper pb-3">
+        <div>
+          <h3 class="font-cinzel text-base font-bold text-ink">Add Custom Waypoint</h3>
+          <p id="new-point-coords-label" class="text-[11px] font-mono font-bold text-lavendar-dark mt-0.5">Normalized Coords: (0.500, 0.500)</p>
+        </div>
+        <button type="button" id="btn-close-point-modal" class="text-overcast hover:text-ink text-xl font-bold px-2 cursor-pointer">&times;</button>
+      </div>
+
+      <form id="add-point-form" class="space-y-3.5">
+        <div>
+          <label for="select-point-island" class="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1">Expedition Island</label>
+          <select id="select-point-island" class="w-full border border-paper rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:border-lavendar">
+            <option value="aws">AWS SAA-C03 Expedition</option>
+            <option value="java">Java Programming Trail</option>
+            <option value="fiqh">Fiqh al-Nafs Journey</option>
+            <option value="fitness">Treadmill &amp; Gym Route</option>
+            <option value="hair">Hair Removal Expedition</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="input-point-title" class="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1">Waypoint Title</label>
+          <input id="input-point-title" type="text" required placeholder="e.g., AWS Bonus Lab" class="w-full border border-paper rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-lavendar" />
+        </div>
+
+        <div>
+          <label for="input-point-subtitle" class="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1">Milestone Subtitle</label>
+          <input id="input-point-subtitle" type="text" required placeholder="e.g., S3 + IAM Hands-On Drill" class="w-full border border-paper rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-lavendar" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="select-point-status" class="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1">Node Status</label>
+            <select id="select-point-status" class="w-full border border-paper rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:border-lavendar">
+              <option value="active">Active (Golden Pulse)</option>
+              <option value="done">Done (Emerald Check)</option>
+              <option value="next">Next Stage</option>
+              <option value="goal">Year-End Goal</option>
+            </select>
+          </div>
+          <div>
+            <label for="input-point-color" class="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1">Pin Accent Color</label>
+            <input id="input-point-color" type="color" value="#6D7993" class="w-full h-9 border border-paper rounded-xl px-1 py-1 bg-white cursor-pointer" />
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-paper">
+          <button type="button" id="btn-cancel-point-modal" class="px-4 py-2 rounded-xl bg-paper-cream text-xs font-bold text-ink-muted hover:bg-paper cursor-pointer">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-dusty hover:bg-dusty-dark text-white text-xs font-bold shadow-2xs cursor-pointer">Add Waypoint</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ADD CUSTOM SWIMLANE TASK MODAL -->
+  <div id="add-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-ink/45 backdrop-blur-[1px] p-4">
+    <div class="bg-white border border-paper rounded-2xl shadow-xl max-w-md w-full p-5 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-paper pb-3">
+        <h3 class="font-cinzel text-base font-bold text-ink">Add Custom Swimlane Task</h3>
+        <button type="button" id="btn-close-add" class="text-overcast hover:text-ink text-xl font-bold px-2 cursor-pointer">&times;</button>
+      </div>
+
+      <form id="add-task-form" class="space-y-3.5">
+        <div>
+          <label for="input-task-title" class="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1">Task Description</label>
+          <input id="input-task-title" type="text" required placeholder="e.g., AWS IAM Policy Drill (20m)" class="w-full border border-paper rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-lavendar" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="select-task-day" class="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1">Day Column</label>
+            <select id="select-task-day" class="w-full border border-paper rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:border-lavendar">
+              <option value="sun">SUN 13 (Off-Day)</option>
+              <option value="mon">MON 14 (Workday)</option>
+              <option value="tue">TUE 15 (Workday)</option>
+              <option value="wed">WED 16 (Workday)</option>
+              <option value="thu">THU 17 (Workday)</option>
+              <option value="fri">FRI 18 (Gym / Off)</option>
+              <option value="sat">SAT 19 (Off-Day)</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="select-task-phase" class="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1">Sequence Phase</label>
+            <select id="select-task-phase" class="w-full border border-paper rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:border-lavendar">
+              <option value="p1">1. Start First • 6:00 AM</option>
+              <option value="p2">2. Pre-Study Review</option>
+              <option value="p3">3. Main Focus</option>
+              <option value="p4">4. After Study / PM</option>
+              <option value="p5">5. Night • Pre-9:30 PM</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label for="select-task-accent" class="block text-xs font-bold uppercase tracking-wider text-ink-muted mb-1">Card Theme Accent</label>
+          <select id="select-task-accent" class="w-full border border-paper rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:border-lavendar">
+            <option value="dusty">Dusty (#96858F) • Morning / Fiqh / Hair</option>
+            <option value="lavendar">Lavendar (#6D7993) • Recall / Study / Sleep</option>
+            <option value="overcast">Overcast (#9099A2) • Work / Gym / Home</option>
+          </select>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-paper">
+          <button type="button" id="btn-cancel-add" class="px-4 py-2 rounded-xl bg-paper-cream text-xs font-bold text-ink-muted hover:bg-paper cursor-pointer">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-dusty hover:bg-dusty-dark text-white text-xs font-bold shadow-2xs cursor-pointer">Add to Swimlane</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- RESET CONFIRMATION MODAL -->
+  <div id="reset-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-ink/45 backdrop-blur-[1px] p-4">
+    <div class="bg-white border border-paper rounded-2xl shadow-xl max-w-sm w-full p-5 space-y-4">
+      <h3 class="font-cinzel text-base font-bold text-ink">Reset to Demo State?</h3>
+      <p class="text-xs sm:text-sm text-ink-muted leading-relaxed">
+        Restores your Dec 13–19 pre-loaded Sunday state (including your 7 completed Sunday morning tasks and calibrated 20 map waypoints).
+      </p>
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-paper">
+        <button type="button" id="btn-cancel-reset" class="px-4 py-2 rounded-xl bg-paper-cream text-xs font-bold text-ink-muted hover:bg-paper cursor-pointer">Cancel</button>
+        <button type="button" id="btn-confirm-reset" class="px-4 py-2 rounded-xl bg-dusty hover:bg-dusty-dark text-white text-xs font-bold cursor-pointer">Reset Now</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+      const STORAGE_KEY = "sherook_realistic_canvas_tracker_v5";
+      const IDB_NAME = "sherook_realistic_map_db";
+      const IDB_STORE = "assets";
+      const IDB_KEY = "treasure_map_jpeg";
+
+      const LOGICAL_W = 1376;
+      const LOGICAL_H = 1024;
+      const RING_CIRCUMFERENCE = 2 * Math.PI * 19;
+
+      const DAYS = [
+        { id: "sun", label: "SUN 13", role: "Off-Day", headerBg: "#96858F", isToday: true },
+        { id: "mon", label: "MON 14", role: "Workday", headerBg: "#6D7993", isToday: false },
+        { id: "tue", label: "TUE 15", role: "Workday", headerBg: "#6D7993", isToday: false },
+        { id: "wed", label: "WED 16", role: "Workday", headerBg: "#6D7993", isToday: false },
+        { id: "thu", label: "THU 17", role: "Workday", headerBg: "#6D7993", isToday: false },
+        { id: "fri", label: "FRI 18", role: "Gym / Off", headerBg: "#9099A2", isToday: false },
+        { id: "sat", label: "SAT 19", role: "Off-Day", headerBg: "#96858F", isToday: false }
+      ];
+
+      const PHASES = [
+        {
+          id: "p1",
+          shortLabel: "1. Start First • 6:00 AM",
+          bannerTitle: "1. START FIRST • 6:00 AM (Morning Korean Exercises & Routine)",
+          barColor: "#96858F"
+        },
+        {
+          id: "p2",
+          shortLabel: "2. Pre-Study Review",
+          bannerTitle: "2. PRE-STUDY REVIEW (10m Morning Recall)",
+          barColor: "#6D7993"
+        },
+        {
+          id: "p3",
+          shortLabel: "3. Main Focus",
+          bannerTitle: "3. MAIN FOCUS (Study Sprints & Work Shifts)",
+          barColor: "#6D7993"
+        },
+        {
+          id: "p4",
+          shortLabel: "4. After Study / PM",
+          bannerTitle: "4. AFTER STUDY / PM (Daily Fiqh al-Nafs & Afternoon Tasks)",
+          barColor: "#96858F"
+        },
+        {
+          id: "p5",
+          shortLabel: "5. Night • Pre-9:30 PM",
+          bannerTitle: "5. NIGHT • PRE-9:30 PM (Resets & Bedtime)",
+          barColor: "#9099A2"
+        }
+      ];
+
+      const canvas = document.getElementById("treasureCanvas");
+      const ctx = canvas ? canvas.getContext("2d") : null;
+
+      let loadedMapImage = null;
+      let loadedMapDataUrl = "";
+      let blueprintCanvas = null;
+      let editPointsMode = false;
+      let hoveredNodeId = null;
+      let draggingNodeInfo = null;
+      let didDragMove = false;
+      let pendingNewCoords = { x: 0.5, y: 0.5 };
+
+      // =========================================================================
+      // INDEXEDDB PERSISTENCE FOR REALISTIC TREASURE MAP JPEG
+      // =========================================================================
+      function openMapDb() {
+        return new Promise(function (resolve, reject) {
+          if (!window.indexedDB) {
+            reject(new Error("IndexedDB not available"));
+            return;
+          }
+          const req = window.indexedDB.open(IDB_NAME, 1);
+          req.onupgradeneeded = function (event) {
+            const db = event.target.result;
+            if (!db.objectStoreNames.contains(IDB_STORE)) {
+              db.createObjectStore(IDB_STORE);
+            }
+          };
+          req.onsuccess = function (event) { resolve(event.target.result); };
+          req.onerror = function (event) { reject(event.target.error || new Error("IndexedDB open failed")); };
+        });
+      }
+
+      function saveMapToIdb(dataUrl) {
+        return openMapDb().then(function (db) {
+          return new Promise(function (resolve, reject) {
+            const tx = db.transaction(IDB_STORE, "readwrite");
+            const store = tx.objectStore(IDB_STORE);
+            const req = store.put(dataUrl, IDB_KEY);
+            req.onsuccess = function () { resolve(); };
+            req.onerror = function (event) { reject(event.target.error); };
+          });
+        });
+      }
+
+      function loadMapFromIdb() {
+        return openMapDb().then(function (db) {
+          return new Promise(function (resolve, reject) {
+            const tx = db.transaction(IDB_STORE, "readonly");
+            const store = tx.objectStore(IDB_STORE);
+            const req = store.get(IDB_KEY);
+            req.onsuccess = function (event) { resolve(event.target.result || ""); };
+            req.onerror = function (event) { reject(event.target.error); };
+          });
+        });
+      }
+
+      function applyMapImageDataUrl(dataUrl) {
+        if (!dataUrl || typeof dataUrl !== "string" || !dataUrl.startsWith("data:image/")) return;
+        const img = new Image();
+        img.onload = function () {
+          loadedMapImage = img;
+          loadedMapDataUrl = dataUrl;
+          const loaderOverlay = document.getElementById("map-loader-overlay");
+          if (loaderOverlay) loaderOverlay.classList.add("hidden");
+          const sourceBadge = document.getElementById("map-source-badge");
+          if (sourceBadge) {
+            sourceBadge.textContent = "✓ Realistic Treasure Map Loaded & Cached";
+            sourceBadge.className = "inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-done-bg text-done-text border border-done-border";
+          }
+        };
+        img.src = dataUrl;
+      }
+
+      // =========================================================================
+      // SUBTLE PARCHMENT BLUEPRINT GRID (1376x1024) FOR INITIAL STATE
+      // =========================================================================
+      function buildBlueprintCanvas() {
+        const off = document.createElement("canvas");
+        off.width = LOGICAL_W;
+        off.height = LOGICAL_H;
+        const c = off.getContext("2d");
+
+        c.fillStyle = "#F4EFE4";
+        c.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+        // Subtle parchment radial warmth
+        const grad = c.createRadialGradient(LOGICAL_W / 2, LOGICAL_H / 2, 180, LOGICAL_W / 2, LOGICAL_H / 2, 820);
+        grad.addColorStop(0, "rgba(255, 252, 246, 0.75)");
+        grad.addColorStop(1, "rgba(213, 203, 184, 0.55)");
+        c.fillStyle = grad;
+        c.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+        // Fine cartographic blueprint grid lines
+        c.strokeStyle = "rgba(109, 121, 147, 0.14)";
+        c.lineWidth = 1;
+        for (let gx = 64; gx < LOGICAL_W; gx += 64) {
+          c.beginPath();
+          c.moveTo(gx, 24);
+          c.lineTo(gx, LOGICAL_H - 24);
+          c.stroke();
+        }
+        for (let gy = 64; gy < LOGICAL_H; gy += 64) {
+          c.beginPath();
+          c.moveTo(24, gy);
+          c.lineTo(LOGICAL_W - 24, gy);
+          c.stroke();
+        }
+
+        // Outer frame border
+        c.strokeStyle = "#96858F";
+        c.lineWidth = 3;
+        c.strokeRect(24, 24, LOGICAL_W - 48, LOGICAL_H - 48);
+
+        // Subtle region outlines showing the 5 calibrated island zones
+        const zones = [
+          { label: "AWS SAA-C03 EXPEDITION", x: 140, y: 195, w: 460, h: 270, col: "#6D7993" },
+          { label: "JAVA PROGRAMMING TRAIL", x: 710, y: 195, w: 530, h: 250, col: "#3D7A58" },
+          { label: "FIQH AL-NAFS JOURNEY", x: 135, y: 535, w: 470, h: 315, col: "#96858F" },
+          { label: "TREADMILL & GYM ROUTE", x: 715, y: 470, w: 530, h: 215, col: "#556B5D" },
+          { label: "HAIR REMOVAL EXPEDITION", x: 690, y: 715, w: 560, h: 225, col: "#8C636B" }
+        ];
+
+        zones.forEach(function (z) {
+          c.save();
+          c.beginPath();
+          c.roundRect(z.x, z.y, z.w, z.h, 28);
+          c.fillStyle = "rgba(255, 255, 255, 0.5)";
+          c.fill();
+          c.setLineDash([8, 6]);
+          c.strokeStyle = z.col;
+          c.lineWidth = 1.8;
+          c.stroke();
+          c.setLineDash([]);
+
+          c.fillStyle = z.col;
+          c.font = "700 13px Cinzel, Georgia, serif";
+          c.textAlign = "left";
+          c.fillText(z.label, z.x + 20, z.y + 26);
+          c.restore();
+        });
+
+        return off;
+      }
+
+      blueprintCanvas = buildBlueprintCanvas();
+
+      // =========================================================================
+      // PRE-LOADED DEFAULT STATE (20 CALIBRATED WAYPOINTS + 5x7 SWIMLANES)
+      // =========================================================================
+      function createDefaultState() {
+        const tasks = [
+          // Phase 1: 1. START FIRST • 6:00 AM
+          { id: "p1-sun-1", day: "sun", phase: "p1", accent: "dusty", text: "6:12 AM Wake & Prep", done: true, infoOnly: false, custom: false },
+          { id: "p1-sun-2", day: "sun", phase: "p1", accent: "dusty", text: "Side Jack Knife (10–12/side)", done: false, infoOnly: false, custom: false },
+          { id: "p1-sun-3", day: "sun", phase: "p1", accent: "dusty", text: "Side Plank Leg Lift (8–10/side)", done: false, infoOnly: false, custom: false },
+          { id: "p1-sun-4", day: "sun", phase: "p1", accent: "dusty", text: "Squat Pulse (15–20)", done: true, infoOnly: false, custom: false },
+          { id: "p1-sun-5", day: "sun", phase: "p1", accent: "dusty", text: "Glute Bridge (15–20)", done: true, infoOnly: false, custom: false },
+
+          { id: "p1-mon-1", day: "mon", phase: "p1", accent: "dusty", text: "6:00 AM Wake & Prep", done: false, infoOnly: false, custom: false },
+          { id: "p1-mon-2", day: "mon", phase: "p1", accent: "dusty", text: "Wall Angels (12–15)", done: false, infoOnly: false, custom: false },
+          { id: "p1-mon-3", day: "mon", phase: "p1", accent: "dusty", text: "Y Raise (12–15)", done: false, infoOnly: false, custom: false },
+          { id: "p1-mon-4", day: "mon", phase: "p1", accent: "dusty", text: "Fire Hydrant (12–15/side)", done: false, infoOnly: false, custom: false },
+          { id: "p1-mon-5", day: "mon", phase: "p1", accent: "dusty", text: "Dead Bug (10–12/side)", done: false, infoOnly: false, custom: false },
+
+          { id: "p1-tue-1", day: "tue", phase: "p1", accent: "dusty", text: "6:00 AM Wake & Prep", done: false, infoOnly: false, custom: false },
+          { id: "p1-tue-2", day: "tue", phase: "p1", accent: "dusty", text: "Wall Angels (12–15)", done: false, infoOnly: false, custom: false },
+          { id: "p1-tue-3", day: "tue", phase: "p1", accent: "dusty", text: "Y Raise (12–15)", done: false, infoOnly: false, custom: false },
+          { id: "p1-tue-4", day: "tue", phase: "p1", accent: "dusty", text: "Fire Hydrant (12–15/side)", done: false, infoOnly: false, custom: false },
+          { id: "p1-tue-5", day: "tue", phase: "p1", accent: "dusty", text: "Dead Bug (10–12/side)", done: false, infoOnly: false, custom: false },
+
+          { id: "p1-wed-1", day: "wed", phase: "p1", accent: "dusty", text: "6:00 AM Wake & Prep", done: false, infoOnly: false, custom: false },
+          { id: "p1-wed-2", day: "wed", phase: "p1", accent: "dusty", text: "Wall Angels (12–15)", done: false, infoOnly: false, custom: false },
+          { id: "p1-wed-3", day: "wed", phase: "p1", accent: "dusty", text: "Y Raise (12–15)", done: false, infoOnly: false, custom: false },
+          { id: "p1-wed-4", day: "wed", phase: "p1", accent: "dusty", text: "Fire Hydrant (12–15/side)", done: false, infoOnly: false, custom: false },
+          { id: "p1-wed-5", day: "wed", phase: "p1", accent: "dusty", text: "Dead Bug (10–12/side)", done: false, infoOnly: false, custom: false },
+
+          { id: "p1-thu-1", day: "thu", phase: "p1", accent: "dusty", text: "6:00 AM Wake & Prep", done: false, infoOnly: false, custom: false },
+          { id: "p1-thu-2", day: "thu", phase: "p1", accent: "dusty", text: "Wall Angels (12–15)", done: false, infoOnly: false, custom: false },
+          { id: "p1-thu-3", day: "thu", phase: "p1", accent: "dusty", text: "Y Raise (12–15)", done: false, infoOnly: false, custom: false },
+          { id: "p1-thu-4", day: "thu", phase: "p1", accent: "dusty", text: "Fire Hydrant (12–15/side)", done: false, infoOnly: false, custom: false },
+          { id: "p1-thu-5", day: "thu", phase: "p1", accent: "dusty", text: "Dead Bug (10–12/side)", done: false, infoOnly: false, custom: false },
+
+          { id: "p1-fri-1", day: "fri", phase: "p1", accent: "dusty", text: "6:00 AM Wake & Prep", done: false, infoOnly: false, custom: false },
+          { id: "p1-fri-2", day: "fri", phase: "p1", accent: "paper", text: "(No Korean Ex • Gym Day)", done: false, infoOnly: true, custom: false },
+
+          { id: "p1-sat-1", day: "sat", phase: "p1", accent: "dusty", text: "6:00 AM Wake & Prep", done: false, infoOnly: false, custom: false },
+          { id: "p1-sat-2", day: "sat", phase: "p1", accent: "dusty", text: "Wall Angels (12–15)", done: false, infoOnly: false, custom: false },
+          { id: "p1-sat-3", day: "sat", phase: "p1", accent: "dusty", text: "Y Raise (12–15)", done: false, infoOnly: false, custom: false },
+          { id: "p1-sat-4", day: "sat", phase: "p1", accent: "dusty", text: "Fire Hydrant (12–15/side)", done: false, infoOnly: false, custom: false },
+          { id: "p1-sat-5", day: "sat", phase: "p1", accent: "dusty", text: "Dead Bug (10–12/side)", done: false, infoOnly: false, custom: false },
+
+          // Phase 2: 2. PRE-STUDY REVIEW
+          { id: "p2-sun-1", day: "sun", phase: "p2", accent: "lavendar", text: "Knowt Java Recall (10m)", done: true, infoOnly: false, custom: false },
+          { id: "p2-mon-1", day: "mon", phase: "p2", accent: "lavendar", text: "Knowt Java Recall (10m)", done: false, infoOnly: false, custom: false },
+          { id: "p2-tue-1", day: "tue", phase: "p2", accent: "paper", text: "(Rest / No Desk Study)", done: false, infoOnly: true, custom: false },
+          { id: "p2-wed-1", day: "wed", phase: "p2", accent: "lavendar", text: "Knowt Java Recall (10m)", done: false, infoOnly: false, custom: false },
+          { id: "p2-thu-1", day: "thu", phase: "p2", accent: "paper", text: "(Rest / No Desk Study)", done: false, infoOnly: true, custom: false },
+          { id: "p2-fri-1", day: "fri", phase: "p2", accent: "paper", text: "(Zero Desk Study Day)", done: false, infoOnly: true, custom: false },
+          { id: "p2-sat-1", day: "sat", phase: "p2", accent: "lavendar", text: "Knowt AWS Recall (10m)", done: false, infoOnly: false, custom: false },
+
+          // Phase 3: 3. MAIN FOCUS
+          { id: "p3-sun-1", day: "sun", phase: "p3", accent: "lavendar", text: "Java W2: L34–48", done: true, infoOnly: false, custom: false },
+          { id: "p3-sun-2", day: "sun", phase: "p3", accent: "lavendar", text: "Quiz 3 + Coding Ex 3–5", done: true, infoOnly: false, custom: false },
+          { id: "p3-mon-1", day: "mon", phase: "p3", accent: "lavendar", text: "Java Code Drill", done: false, infoOnly: false, custom: false },
+          { id: "p3-mon-2", day: "mon", phase: "p3", accent: "overcast", text: "Work: SFL4 Shift", done: false, infoOnly: false, custom: false },
+          { id: "p3-tue-1", day: "tue", phase: "p3", accent: "overcast", text: "Work: SFL4 Shift", done: false, infoOnly: false, custom: false },
+          { id: "p3-wed-1", day: "wed", phase: "p3", accent: "lavendar", text: "Java Code Drill", done: false, infoOnly: false, custom: false },
+          { id: "p3-wed-2", day: "wed", phase: "p3", accent: "overcast", text: "Work: SFL4 Shift", done: false, infoOnly: false, custom: false },
+          { id: "p3-thu-1", day: "thu", phase: "p3", accent: "overcast", text: "Work: SFL4 Shift", done: false, infoOnly: false, custom: false },
+          { id: "p3-fri-1", day: "fri", phase: "p3", accent: "overcast", text: "Studio Gym: Boxing & Strength", done: false, infoOnly: false, custom: false },
+          { id: "p3-fri-2", day: "fri", phase: "p3", accent: "overcast", text: "MERACH Treadmill Walk #1 (2.6 mph @ 6%)", done: false, infoOnly: false, custom: false },
+          { id: "p3-sat-1", day: "sat", phase: "p3", accent: "lavendar", text: "AWS W2: L56–70 + Labs + Q4–5", done: false, infoOnly: false, custom: false },
+
+          // Phase 4: 4. AFTER STUDY / PM
+          { id: "p4-sun-1", day: "sun", phase: "p4", accent: "dusty", text: "Fiqh L002 (First 90m)", done: true, infoOnly: false, custom: false },
+          { id: "p4-sun-2", day: "sun", phase: "p4", accent: "dusty", text: "Fiqh L002 (90m → End) + Notes (1.5h)", done: false, infoOnly: false, custom: false },
+          { id: "p4-sun-3", day: "sun", phase: "p4", accent: "overcast", text: "Trash Out", done: false, infoOnly: false, custom: false },
+          { id: "p4-mon-1", day: "mon", phase: "p4", accent: "dusty", text: "Fiqh L003 (30m) + Notes", done: false, infoOnly: false, custom: false },
+          { id: "p4-mon-2", day: "mon", phase: "p4", accent: "overcast", text: "Clothes Put-Away", done: false, infoOnly: false, custom: false },
+          { id: "p4-tue-1", day: "tue", phase: "p4", accent: "dusty", text: "Fiqh L003 (30m) + Notes", done: false, infoOnly: false, custom: false },
+          { id: "p4-tue-2", day: "tue", phase: "p4", accent: "overcast", text: "Clothes Put-Away", done: false, infoOnly: false, custom: false },
+          { id: "p4-wed-1", day: "wed", phase: "p4", accent: "dusty", text: "Fiqh L003 (30m) + Notes", done: false, infoOnly: false, custom: false },
+          { id: "p4-wed-2", day: "wed", phase: "p4", accent: "overcast", text: "Clothes Put-Away", done: false, infoOnly: false, custom: false },
+          { id: "p4-thu-1", day: "thu", phase: "p4", accent: "dusty", text: "Fiqh L003 (30m) + Notes", done: false, infoOnly: false, custom: false },
+          { id: "p4-thu-2", day: "thu", phase: "p4", accent: "overcast", text: "Clothes Put-Away", done: false, infoOnly: false, custom: false },
+          { id: "p4-fri-1", day: "fri", phase: "p4", accent: "dusty", text: "Fiqh L004 (1.5h Off-Day Block)", done: false, infoOnly: false, custom: false },
+          { id: "p4-fri-2", day: "fri", phase: "p4", accent: "overcast", text: "Laundry", done: false, infoOnly: false, custom: false },
+          { id: "p4-sat-1", day: "sat", phase: "p4", accent: "dusty", text: "Fiqh L004 (1.5h After AWS) + Notes", done: false, infoOnly: false, custom: false },
+          { id: "p4-sat-2", day: "sat", phase: "p4", accent: "overcast", text: "Room Clean", done: false, infoOnly: false, custom: false },
+
+          // Phase 5: 5. NIGHT • PRE-9:30 PM
+          { id: "p5-sun-1", day: "sun", phase: "p5", accent: "dusty", text: "Hair: Hands & Armpits (#1/3)", done: false, infoOnly: false, custom: false },
+          { id: "p5-sun-2", day: "sun", phase: "p5", accent: "overcast", text: "ClickUp & A5 Weekly Reset", done: false, infoOnly: false, custom: false },
+          { id: "p5-sun-3", day: "sun", phase: "p5", accent: "overcast", text: "Clean-Sink Reset", done: false, infoOnly: false, custom: false },
+          { id: "p5-sun-4", day: "sun", phase: "p5", accent: "lavendar", text: "9:30 PM Sleep", done: false, infoOnly: false, custom: false },
+
+          { id: "p5-mon-1", day: "mon", phase: "p5", accent: "overcast", text: "Clean-Sink Reset", done: false, infoOnly: false, custom: false },
+          { id: "p5-mon-2", day: "mon", phase: "p5", accent: "lavendar", text: "9:30 PM Sleep", done: false, infoOnly: false, custom: false },
+
+          { id: "p5-tue-1", day: "tue", phase: "p5", accent: "dusty", text: "Hair: Hands & Armpits (#2/3)", done: false, infoOnly: false, custom: false },
+          { id: "p5-tue-2", day: "tue", phase: "p5", accent: "overcast", text: "Clean-Sink Reset", done: false, infoOnly: false, custom: false },
+          { id: "p5-tue-3", day: "tue", phase: "p5", accent: "lavendar", text: "9:30 PM Sleep", done: false, infoOnly: false, custom: false },
+
+          { id: "p5-wed-1", day: "wed", phase: "p5", accent: "overcast", text: "Clean-Sink Reset", done: false, infoOnly: false, custom: false },
+          { id: "p5-wed-2", day: "wed", phase: "p5", accent: "lavendar", text: "9:30 PM Sleep", done: false, infoOnly: false, custom: false },
+
+          { id: "p5-thu-1", day: "thu", phase: "p5", accent: "dusty", text: "Hair: Hands & Armpits (#3/3)", done: false, infoOnly: false, custom: false },
+          { id: "p5-thu-2", day: "thu", phase: "p5", accent: "overcast", text: "Clean-Sink Reset", done: false, infoOnly: false, custom: false },
+          { id: "p5-thu-3", day: "thu", phase: "p5", accent: "lavendar", text: "9:30 PM Sleep", done: false, infoOnly: false, custom: false },
+
+          { id: "p5-fri-1", day: "fri", phase: "p5", accent: "overcast", text: "Clean-Sink Reset", done: false, infoOnly: false, custom: false },
+          { id: "p5-fri-2", day: "fri", phase: "p5", accent: "lavendar", text: "9:30 PM Sleep", done: false, infoOnly: false, custom: false },
+
+          { id: "p5-sat-1", day: "sat", phase: "p5", accent: "overcast", text: "MERACH Treadmill Walk #2 (2.6 mph @ 6%)", done: false, infoOnly: false, custom: false },
+          { id: "p5-sat-2", day: "sat", phase: "p5", accent: "overcast", text: "Clean-Sink Reset", done: false, infoOnly: false, custom: false },
+          { id: "p5-sat-3", day: "sat", phase: "p5", accent: "lavendar", text: "9:30 PM Sleep", done: false, infoOnly: false, custom: false }
+        ];
+
+        const islands = [
+          {
+            id: "aws",
+            title: "AWS SAA-C03 EXPEDITION",
+            shortTitle: "AWS SAA-C03",
+            color: "#6D7993",
+            nodes: [
+              { id: "aws_w1", x: 0.152, y: 0.375, status: "done", title: "AWS W1 Completed", subtitle: "Dec 6–12: L1–6, 31–55 + Q2–3" },
+              {
+                id: "aws_w2",
+                x: 0.255,
+                y: 0.408,
+                status: "active",
+                title: "AWS W2 (You Are Here)",
+                subtitle: "Dec 13–19: L56–70 + Q4–5 (Sat Dec 19)",
+                subtasks: [
+                  { id: "aws-sub-1", label: "L56–62 + Hands-on Labs", done: false, linkedTaskIds: ["p3-sat-1"] },
+                  { id: "aws-sub-2", label: "L63–70 + Quizzes 4–5", done: false, linkedTaskIds: ["p3-sat-1"] }
+                ]
+              },
+              { id: "aws_w3", x: 0.340, y: 0.345, status: "next", title: "AWS W3 Next", subtitle: "Dec 20–26: L71–85 (RDS/VPC)" },
+              { id: "aws_w4", x: 0.425, y: 0.245, status: "goal", title: "AWS Year-End Goal", subtitle: "Dec 27–Jan 2: L86–100 DONE" }
+            ]
+          },
+          {
+            id: "java",
+            title: "JAVA PROGRAMMING TRAIL",
+            shortTitle: "Java Trail",
+            color: "#3D7A58",
+            nodes: [
+              { id: "java_w1", x: 0.562, y: 0.362, status: "done", title: "Java W1 Completed", subtitle: "Dec 6–12: L22–33 + Q2/CE2" },
+              {
+                id: "java_w2",
+                x: 0.662,
+                y: 0.355,
+                status: "done",
+                title: "Java W2 CLEARED!",
+                subtitle: "Dec 13–19: L34–48 + Q3/CE3–5 (Done Sun Dec 13!)",
+                subtasks: [
+                  { id: "java-sub-1", label: "Java W2: L34–48 (Done!)", done: true, linkedTaskIds: ["p3-sun-1"] },
+                  { id: "java-sub-2", label: "Quiz 3 + Coding Ex 3–5 (Done!)", done: true, linkedTaskIds: ["p3-sun-2"] }
+                ]
+              },
+              { id: "java_w3", x: 0.775, y: 0.378, status: "next", title: "Java W3 Next", subtitle: "Dec 20–26: L49–63 (Loops/OOP)" },
+              { id: "java_w4", x: 0.862, y: 0.265, status: "goal", title: "Java Year-End Goal", subtitle: "Dec 27–Jan 2: L64–78 DONE" }
+            ]
+          },
+          {
+            id: "fiqh",
+            title: "FIQH AL-NAFS JOURNEY",
+            shortTitle: "Fiqh al-Nafs",
+            color: "#96858F",
+            nodes: [
+              { id: "fiqh_w1", x: 0.142, y: 0.678, status: "done", title: "Fiqh W1 Completed", subtitle: "Dec 6–12: L001 DONE (1/186)" },
+              {
+                id: "fiqh_w2",
+                x: 0.248,
+                y: 0.730,
+                status: "active",
+                title: "Fiqh Daily Habit (You Are Here)",
+                subtitle: "Dec 13–19: L002 (90m Done) + Daily 30m/1.5h",
+                subtasks: [
+                  { id: "fiqh-sub-1", label: "Fiqh L002 (First 90m Done!)", done: true, linkedTaskIds: ["p4-sun-1"] },
+                  { id: "fiqh-sub-2", label: "Fiqh L002 (90m → End) + Notes", done: false, linkedTaskIds: ["p4-sun-2"] },
+                  { id: "fiqh-sub-3", label: "Fiqh L003 (Mon–Thu 30m/day)", done: false, linkedTaskIds: ["p4-mon-1", "p4-tue-1", "p4-wed-1", "p4-thu-1"] }
+                ]
+              },
+              { id: "fiqh_w3", x: 0.348, y: 0.692, status: "next", title: "Fiqh Next", subtitle: "Dec 20–26: L004–005 + Notes" },
+              { id: "fiqh_w4", x: 0.432, y: 0.595, status: "goal", title: "Fiqh Year-End Goal", subtitle: "Dec 27–Jan 2: L006–007 / 186" }
+            ]
+          },
+          {
+            id: "fitness",
+            title: "TREADMILL & GYM ROUTE",
+            shortTitle: "Gym & Walk",
+            color: "#556B5D",
+            nodes: [
+              { id: "fit_w1", x: 0.565, y: 0.575, status: "done", title: "Fitness W1 Completed", subtitle: "Dec 6–12: 2.6 mph @ 6%" },
+              {
+                id: "fit_w2",
+                x: 0.668,
+                y: 0.592,
+                status: "active",
+                title: "Fitness W2 (You Are Here)",
+                subtitle: "Dec 13–19: 2x Walk + Fri Studio Gym",
+                subtasks: [
+                  { id: "fit-sub-1", label: "2x MERACH Treadmill Walks (Fri & Sat)", done: false, linkedTaskIds: ["p3-fri-2", "p5-sat-1"] },
+                  { id: "fit-sub-2", label: "Fri Studio Gym: Boxing & Strength", done: false, linkedTaskIds: ["p3-fri-1"] }
+                ]
+              },
+              { id: "fit_w3", x: 0.782, y: 0.565, status: "next", title: "Fitness W3 Next", subtitle: "Dec 20–26: 2x Walk + Fri Gym" },
+              { id: "fit_w4", x: 0.872, y: 0.495, status: "goal", title: "Fitness Year-End Goal", subtitle: "Dec 27–Jan 2: 4 Wks Solid" }
+            ]
+          },
+          {
+            id: "hair",
+            title: "HAIR REMOVAL EXPEDITION",
+            shortTitle: "Hair Removal",
+            color: "#8C636B",
+            nodes: [
+              { id: "hair_w0", x: 0.545, y: 0.815, status: "done", title: "Hair Removal Prepped", subtitle: "Dec 12: Phase 1 Prepped" },
+              {
+                id: "hair_w1",
+                x: 0.655,
+                y: 0.835,
+                status: "active",
+                title: "Hair Removal W1/3 (You Are Here)",
+                subtitle: "Dec 13–19: 3x/wk Hands & Armpits (Sun/Tue/Thu)",
+                subtasks: [
+                  { id: "hair-sub-1", label: "#1 Sun Hands & Armpits", done: false, linkedTaskIds: ["p5-sun-1"] },
+                  { id: "hair-sub-2", label: "#2 Tue Hands & Armpits", done: false, linkedTaskIds: ["p5-tue-1"] },
+                  { id: "hair-sub-3", label: "#3 Thu Hands & Armpits", done: false, linkedTaskIds: ["p5-thu-1"] }
+                ]
+              },
+              { id: "hair_w2", x: 0.772, y: 0.832, status: "next", title: "Hair Removal W2–3/3", subtitle: "Dec 20–Jan 2: 3x/wk Phase" },
+              { id: "hair_w4", x: 0.870, y: 0.820, status: "goal", title: "Hair Removal Target", subtitle: "Jan 3–16: Step Down 2x/wk" }
+            ]
+          }
+        ];
+
+        const notes = {
+          takeaways: "",
+          blockers: "",
+          improvements: ""
+        };
+
+        return {
+          tasks: tasks,
+          islands: islands,
+          notes: notes,
+          selectedIslandId: "fiqh",
+          selectedNodeId: "fiqh_w2",
+          overlayMode: "smart",
+          viewMode: "focus",
+          filter: "all"
+        };
+      }
+
+      // Check if an inline embedded bundle exists (when opened from Download Self-Contained HTML)
+      function readEmbeddedBundle() {
+        try {
+          const el = document.getElementById("embedded-bundle");
+          if (!el) return null;
+          const text = (el.textContent || "").trim();
+          if (!text || text === "{}") return null;
+          return JSON.parse(text);
+        } catch (err) {
+          return null;
+        }
+      }
+
+      const embeddedBundle = readEmbeddedBundle();
+      let state = loadState();
+
+      function loadState() {
+        if (embeddedBundle && embeddedBundle.state && Array.isArray(embeddedBundle.state.tasks)) {
+          const fallback = createDefaultState();
+          return {
+            tasks: embeddedBundle.state.tasks,
+            islands: embeddedBundle.state.islands || fallback.islands,
+            notes: Object.assign({}, fallback.notes, embeddedBundle.state.notes || {}),
+            selectedIslandId: embeddedBundle.state.selectedIslandId || "fiqh",
+            selectedNodeId: embeddedBundle.state.selectedNodeId || "fiqh_w2",
+            overlayMode: embeddedBundle.state.overlayMode || "smart",
+            viewMode: embeddedBundle.state.viewMode || "focus",
+            filter: embeddedBundle.state.filter || "all"
+          };
+        }
+
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.tasks) && Array.isArray(parsed.islands)) {
+              const fallback = createDefaultState();
+              return {
+                tasks: parsed.tasks,
+                islands: parsed.islands,
+                notes: Object.assign({}, fallback.notes, parsed.notes || {}),
+                selectedIslandId: parsed.selectedIslandId || "fiqh",
+                selectedNodeId: parsed.selectedNodeId || "fiqh_w2",
+                overlayMode: parsed.overlayMode || "smart",
+                viewMode: parsed.viewMode || "focus",
+                filter: parsed.filter || "all"
+              };
+            }
+          }
+        } catch (err) {
+          console.error("Error loading state from localStorage:", err);
+        }
+        return createDefaultState();
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          console.error("Error saving state to localStorage:", err);
+        }
+      }
+
+      function escapeHtml(text) {
+        return String(text)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function showToast(message) {
+        const container = document.getElementById("toast-container");
+        if (!container) return;
+        const toast = document.createElement("div");
+        toast.className = "bg-ink text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg border border-white/10 transition-opacity duration-300";
+        toast.textContent = message;
+        container.appendChild(toast);
+        setTimeout(function () {
+          toast.style.opacity = "0";
+          setTimeout(function () {
+            toast.remove();
+          }, 300);
+        }, 2600);
+      }
+
+      // =========================================================================
+      // TWO-WAY SYNC: SWIMLANE TASKS <-> MAP WAYPOINT SUBTASKS
+      // =========================================================================
+      function syncNodesFromSwimlanes() {
+        state.islands.forEach(function (island) {
+          island.nodes.forEach(function (node) {
+            if (Array.isArray(node.subtasks) && node.subtasks.length > 0) {
+              node.subtasks.forEach(function (sub) {
+                if (Array.isArray(sub.linkedTaskIds) && sub.linkedTaskIds.length > 0) {
+                  const linked = state.tasks.filter(function (t) {
+                    return sub.linkedTaskIds.indexOf(t.id) !== -1;
+                  });
+                  if (linked.length > 0) {
+                    sub.done = linked.every(function (t) { return t.done; });
+                  }
+                }
+              });
+              const allSubsDone = node.subtasks.every(function (s) { return s.done; });
+              if (allSubsDone) {
+                node.status = "done";
+              } else if (node.status === "done") {
+                node.status = "active";
+              }
+            }
+          });
+        });
+      }
+
+      function toggleSubtaskAndSync(islandId, nodeId, subId) {
+        const island = state.islands.find(function (i) { return i.id === islandId; });
+        if (!island) return;
+        const node = island.nodes.find(function (n) { return n.id === nodeId; });
+        if (!node || !Array.isArray(node.subtasks)) return;
+        const sub = node.subtasks.find(function (s) { return s.id === subId; });
+        if (!sub) return;
+
+        const nextDone = !sub.done;
+        sub.done = nextDone;
+
+        if (Array.isArray(sub.linkedTaskIds)) {
+          sub.linkedTaskIds.forEach(function (tid) {
+            const taskObj = state.tasks.find(function (t) { return t.id === tid; });
+            if (taskObj && !taskObj.infoOnly) {
+              taskObj.done = nextDone;
+            }
+          });
+        }
+
+        syncNodesFromSwimlanes();
+        saveState();
+        renderAll();
+      }
+
+      function toggleNodeDoneStatus(islandId, nodeId) {
+        const island = state.islands.find(function (i) { return i.id === islandId; });
+        if (!island) return;
+        const node = island.nodes.find(function (n) { return n.id === nodeId; });
+        if (!node) return;
+
+        const nextDone = node.status !== "done";
+        node.status = nextDone ? "done" : (Array.isArray(node.subtasks) ? "active" : "next");
+
+        if (Array.isArray(node.subtasks) && node.subtasks.length > 0) {
+          node.subtasks.forEach(function (sub) {
+            sub.done = nextDone;
+            if (Array.isArray(sub.linkedTaskIds)) {
+              sub.linkedTaskIds.forEach(function (tid) {
+                const taskObj = state.tasks.find(function (t) { return t.id === tid; });
+                if (taskObj && !taskObj.infoOnly) {
+                  taskObj.done = nextDone;
+                }
+              });
+            }
+          });
+          syncNodesFromSwimlanes();
+        }
+
+        saveState();
+        renderAll();
+      }
+
+      function deleteCustomWaypoint(islandId, nodeId) {
+        const island = state.islands.find(function (i) { return i.id === islandId; });
+        if (!island) return;
+        island.nodes = island.nodes.filter(function (n) { return n.id !== nodeId; });
+        if (state.selectedNodeId === nodeId && island.nodes[0]) {
+          state.selectedNodeId = island.nodes[0].id;
+        }
+        saveState();
+        renderAll();
+        showToast("Custom waypoint deleted");
+      }
+
+      // =========================================================================
+      // HIGH-DPI HTML5 <CANVAS> RENDERER (1376 x 1024 LOGICAL RESOLUTION)
+      // =========================================================================
+      function resizeCanvasToDpr() {
+        if (!canvas || !ctx) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const targetW = LOGICAL_W * dpr;
+        const targetH = LOGICAL_H * dpr;
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+          canvas.width = targetW;
+          canvas.height = targetH;
+        }
+      }
+
+      function drawCheckmarkPath(c, cx, cy, size) {
+        c.beginPath();
+        c.moveTo(cx - size * 0.45, cy + size * 0.05);
+        c.lineTo(cx - size * 0.12, cy + size * 0.38);
+        c.lineTo(cx + size * 0.48, cy - size * 0.32);
+        c.stroke();
+      }
+
+      function drawStarPath(c, cx, cy, spikes, outerR, innerR) {
+        let rot = (Math.PI / 2) * 3;
+        const step = Math.PI / spikes;
+        c.beginPath();
+        c.moveTo(cx, cy - outerR);
+        for (let i = 0; i < spikes; i += 1) {
+          c.lineTo(cx + Math.cos(rot) * outerR, cy + Math.sin(rot) * outerR);
+          rot += step;
+          c.lineTo(cx + Math.cos(rot) * innerR, cy + Math.sin(rot) * innerR);
+          rot += step;
+        }
+        c.closePath();
+      }
+
+      function renderCanvasScene(timestampMs) {
+        if (!canvas || !ctx) return;
+        resizeCanvasToDpr();
+
+        const dpr = canvas.width / LOGICAL_W;
+        ctx.save();
+        ctx.scale(dpr, dpr);
+
+        // 1. Draw Realistic Map JPEG if loaded, otherwise draw subtle parchment blueprint grid
+        if (loadedMapImage && loadedMapImage.complete && loadedMapImage.naturalWidth > 0) {
+          ctx.drawImage(loadedMapImage, 0, 0, LOGICAL_W, LOGICAL_H);
+        } else if (blueprintCanvas) {
+          ctx.drawImage(blueprintCanvas, 0, 0, LOGICAL_W, LOGICAL_H);
+        }
+
+        // 2. Draw Waypoints unless in "pure" artwork mode
+        if (state.overlayMode !== "pure") {
+          const nowMs = timestampMs || performance.now();
+          const pulsePhase = (nowMs % 2200) / 2200;
+
+          // If on blueprint grid (before realistic JPEG is loaded), draw faint dashed connector trails
+          if (!loadedMapImage) {
+            state.islands.forEach(function (island) {
+              if (island.nodes.length < 2) return;
+              ctx.save();
+              ctx.beginPath();
+              island.nodes.forEach(function (n, idx) {
+                const nx = n.x * LOGICAL_W;
+                const ny = n.y * LOGICAL_H;
+                if (idx === 0) ctx.moveTo(nx, ny);
+                else ctx.lineTo(nx, ny);
+              });
+              ctx.strokeStyle = "rgba(82, 90, 105, 0.32)";
+              ctx.lineWidth = 2;
+              ctx.setLineDash([6, 6]);
+              ctx.stroke();
+              ctx.restore();
+            });
+          }
+
+          // Render each of the 20+ calibrated waypoint nodes
+          state.islands.forEach(function (island) {
+            island.nodes.forEach(function (node) {
+              const px = node.x * LOGICAL_W;
+              const py = node.y * LOGICAL_H;
+              const isSelected = state.selectedNodeId === node.id;
+              const isHovered = hoveredNodeId === node.id;
+              const nodeColor = node.customColor || island.color;
+
+              // Selection or Hover Halo
+              if (isSelected || isHovered) {
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(px, py, isSelected ? 25 : 21, 0, Math.PI * 2);
+                ctx.fillStyle = isSelected ? "rgba(255, 255, 255, 0.72)" : "rgba(255, 255, 255, 0.45)";
+                ctx.fill();
+                ctx.strokeStyle = isSelected ? "#242933" : nodeColor;
+                ctx.lineWidth = isSelected ? 2.6 : 2;
+                ctx.stroke();
+                ctx.restore();
+              }
+
+              if (state.overlayMode === "minimal") {
+                // Minimal Dots mode
+                const dotR = (isSelected || isHovered) ? 10 : 8;
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(px, py, dotR, 0, Math.PI * 2);
+                ctx.fillStyle = node.status === "done" ? "#2E7D52" : node.status === "active" ? "#D97706" : nodeColor;
+                ctx.fill();
+                ctx.strokeStyle = "#FFFFFF";
+                ctx.lineWidth = 2.2;
+                ctx.stroke();
+                ctx.restore();
+                return;
+              }
+
+              // Smart Pins & Pulses mode
+              if (node.status === "done") {
+                // Soft radial emerald glow
+                const radGlow = ctx.createRadialGradient(px, py, 6, px, py, 28);
+                radGlow.addColorStop(0, "rgba(46, 125, 82, 0.42)");
+                radGlow.addColorStop(1, "rgba(46, 125, 82, 0)");
+                ctx.save();
+                ctx.fillStyle = radGlow;
+                ctx.beginPath();
+                ctx.arc(px, py, 28, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Crisp emerald circular badge (#2E7D52)
+                const r = (isSelected || isHovered) ? 17 : 15;
+                ctx.beginPath();
+                ctx.arc(px, py, r, 0, Math.PI * 2);
+                ctx.fillStyle = "#2E7D52";
+                ctx.shadowColor = "rgba(18, 46, 30, 0.35)";
+                ctx.shadowBlur = 7;
+                ctx.shadowOffsetY = 2.5;
+                ctx.fill();
+                ctx.shadowBlur = 0;
+                ctx.shadowOffsetY = 0;
+                ctx.strokeStyle = "#FFFFFF";
+                ctx.lineWidth = 2.5;
+                ctx.stroke();
+
+                // White checkmark
+                ctx.strokeStyle = "#FFFFFF";
+                ctx.lineWidth = 2.8;
+                ctx.lineCap = "round";
+                ctx.lineJoin = "round";
+                drawCheckmarkPath(ctx, px, py, 14);
+                ctx.restore();
+              } else if (node.status === "active") {
+                // Animated golden-amber radar pulse ring
+                const ringR = 16 + pulsePhase * 24;
+                const ringAlpha = (1 - pulsePhase) * 0.78;
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(px, py, ringR, 0, Math.PI * 2);
+                ctx.strokeStyle = "rgba(217, 119, 6, " + ringAlpha.toFixed(3) + ")";
+                ctx.lineWidth = 3.2;
+                ctx.stroke();
+
+                // Secondary subtle inner pulse
+                const innerRingR = 14 + ((pulsePhase + 0.5) % 1) * 18;
+                const innerAlpha = (1 - ((pulsePhase + 0.5) % 1)) * 0.45;
+                ctx.beginPath();
+                ctx.arc(px, py, innerRingR, 0, Math.PI * 2);
+                ctx.strokeStyle = "rgba(245, 158, 11, " + innerAlpha.toFixed(3) + ")";
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // Golden-amber star pin
+                const r = (isSelected || isHovered) ? 18 : 16;
+                ctx.beginPath();
+                ctx.arc(px, py, r, 0, Math.PI * 2);
+                ctx.fillStyle = "#D97706";
+                ctx.shadowColor = "rgba(120, 53, 15, 0.38)";
+                ctx.shadowBlur = 8;
+                ctx.shadowOffsetY = 2.5;
+                ctx.fill();
+                ctx.shadowBlur = 0;
+                ctx.shadowOffsetY = 0;
+                ctx.strokeStyle = "#FFFFFF";
+                ctx.lineWidth = 2.6;
+                ctx.stroke();
+
+                ctx.fillStyle = "#FFFBEB";
+                drawStarPath(ctx, px, py, 5, 8.5, 4);
+                ctx.fill();
+                ctx.restore();
+              } else {
+                // "next" or "goal": Clean subtle translucent ring markers that highlight on hover/select
+                const r = (isSelected || isHovered) ? 15 : 12.5;
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(px, py, r, 0, Math.PI * 2);
+                ctx.fillStyle = (isSelected || isHovered) ? "rgba(250, 248, 245, 0.92)" : "rgba(250, 248, 245, 0.52)";
+                ctx.fill();
+                ctx.strokeStyle = nodeColor;
+                ctx.lineWidth = (isSelected || isHovered) ? 2.8 : 2.1;
+                ctx.stroke();
+
+                // Inner dot
+                ctx.beginPath();
+                ctx.arc(px, py, (isSelected || isHovered) ? 4.5 : 3.5, 0, Math.PI * 2);
+                ctx.fillStyle = nodeColor;
+                ctx.fill();
+                ctx.restore();
+              }
+            });
+          });
+
+          // Floating Hover Tooltip
+          if (hoveredNodeId) {
+            let hIsland = null;
+            let hNode = null;
+            state.islands.forEach(function (isl) {
+              isl.nodes.forEach(function (nd) {
+                if (nd.id === hoveredNodeId) {
+                  hIsland = isl;
+                  hNode = nd;
+                }
+              });
+            });
+
+            if (hIsland && hNode) {
+              const hx = hNode.x * LOGICAL_W;
+              const hy = hNode.y * LOGICAL_H;
+              const coordNote = editPointsMode ? "  (" + hNode.x.toFixed(3) + ", " + hNode.y.toFixed(3) + ")" : "";
+              const line1 = hNode.title + coordNote;
+              const line2 = hNode.subtitle;
+
+              ctx.save();
+              ctx.font = "700 12.5px 'Plus Jakarta Sans', sans-serif";
+              const w1 = ctx.measureText(line1).width;
+              ctx.font = "500 11.5px 'Plus Jakarta Sans', sans-serif";
+              const w2 = ctx.measureText(line2).width;
+
+              const tipW = Math.max(w1, w2) + 28;
+              const tipH = 50;
+              let tipX = hx - tipW / 2;
+              let tipY = hy - 70;
+
+              if (tipX < 16) tipX = 16;
+              if (tipX + tipW > LOGICAL_W - 16) tipX = LOGICAL_W - 16 - tipW;
+              if (tipY < 16) tipY = hy + 30;
+
+              ctx.beginPath();
+              ctx.roundRect(tipX, tipY, tipW, tipH, 12);
+              ctx.fillStyle = "rgba(36, 41, 51, 0.95)";
+              ctx.shadowColor = "rgba(0, 0, 0, 0.28)";
+              ctx.shadowBlur = 12;
+              ctx.shadowOffsetY = 4;
+              ctx.fill();
+              ctx.shadowBlur = 0;
+              ctx.shadowOffsetY = 0;
+              ctx.strokeStyle = hNode.status === "done" ? "#6EA380" : hNode.status === "active" ? "#F59E0B" : hIsland.color;
+              ctx.lineWidth = 1.8;
+              ctx.stroke();
+
+              ctx.textAlign = "left";
+              ctx.textBaseline = "top";
+              ctx.fillStyle = "#FFFFFF";
+              ctx.font = "700 12.5px 'Plus Jakarta Sans', sans-serif";
+              ctx.fillText(line1, tipX + 14, tipY + 9);
+
+              ctx.fillStyle = "#D5D5D5";
+              ctx.font = "500 11.5px 'Plus Jakarta Sans', sans-serif";
+              ctx.fillText(line2, tipX + 14, tipY + 27);
+              ctx.restore();
+            }
+          }
+        }
+
+        ctx.restore();
+      }
+
+      function startCanvasLoop() {
+        function tick(now) {
+          renderCanvasScene(now);
+          requestAnimationFrame(tick);
+        }
+        requestAnimationFrame(tick);
+      }
+
+      function getNormalizedCanvasCoords(clientX, clientY) {
+        if (!canvas) return { lx: 0, ly: 0, nx: 0.5, ny: 0.5 };
+        const rect = canvas.getBoundingClientRect();
+        const lx = ((clientX - rect.left) / rect.width) * LOGICAL_W;
+        const ly = ((clientY - rect.top) / rect.height) * LOGICAL_H;
+        const nx = Math.max(0.02, Math.min(0.98, lx / LOGICAL_W));
+        const ny = Math.max(0.02, Math.min(0.98, ly / LOGICAL_H));
+        return { lx: lx, ly: ly, nx: nx, ny: ny };
+      }
+
+      function findNodeAtLogicalCoords(lx, ly) {
+        let hit = null;
+        let minDist = 26;
+        state.islands.forEach(function (island) {
+          island.nodes.forEach(function (node) {
+            const nx = node.x * LOGICAL_W;
+            const ny = node.y * LOGICAL_H;
+            const d = Math.hypot(lx - nx, ly - ny);
+            if (d <= minDist) {
+              minDist = d;
+              hit = { island: island, node: node };
+            }
+          });
+        });
+        return hit;
+      }
+
+      if (canvas) {
+        canvas.addEventListener("pointermove", function (event) {
+          const pos = getNormalizedCanvasCoords(event.clientX, event.clientY);
+          const coordBadge = document.getElementById("canvas-cursor-coords");
+          if (coordBadge) {
+            coordBadge.textContent = "(" + pos.nx.toFixed(3) + ", " + pos.ny.toFixed(3) + ")";
+          }
+
+          if (draggingNodeInfo && editPointsMode) {
+            didDragMove = true;
+            draggingNodeInfo.node.x = Number(pos.nx.toFixed(4));
+            draggingNodeInfo.node.y = Number(pos.ny.toFixed(4));
+            canvas.style.cursor = "grabbing";
+            return;
+          }
+
+          if (state.overlayMode === "pure") {
+            hoveredNodeId = null;
+            canvas.style.cursor = editPointsMode ? "crosshair" : "default";
+            return;
+          }
+
+          const hit = findNodeAtLogicalCoords(pos.lx, pos.ly);
+          hoveredNodeId = hit ? hit.node.id : null;
+          if (hit) {
+            canvas.style.cursor = editPointsMode ? "grab" : "pointer";
+          } else {
+            canvas.style.cursor = editPointsMode ? "crosshair" : "default";
+          }
+        });
+
+        canvas.addEventListener("pointerdown", function (event) {
+          if (state.overlayMode === "pure") return;
+          const pos = getNormalizedCanvasCoords(event.clientX, event.clientY);
+          const hit = findNodeAtLogicalCoords(pos.lx, pos.ly);
+          didDragMove = false;
+
+          if (hit) {
+            state.selectedIslandId = hit.island.id;
+            state.selectedNodeId = hit.node.id;
+            saveState();
+            renderIslandQuickBar();
+            renderExpeditionInspector();
+            renderCommandBar();
+
+            if (editPointsMode) {
+              draggingNodeInfo = hit;
+              canvas.setPointerCapture(event.pointerId);
+              canvas.style.cursor = "grabbing";
+            }
+          } else if (editPointsMode) {
+            pendingNewCoords = {
+              x: Number(pos.nx.toFixed(4)),
+              y: Number(pos.ny.toFixed(4))
+            };
+            openAddPointModal();
+          }
+        });
+
+        canvas.addEventListener("pointerup", function (event) {
+          if (draggingNodeInfo) {
+            if (didDragMove) {
+              saveState();
+              renderExpeditionInspector();
+              showToast("Waypoint updated to (" + draggingNodeInfo.node.x.toFixed(3) + ", " + draggingNodeInfo.node.y.toFixed(3) + ")");
+            }
+            draggingNodeInfo = null;
+            try {
+              canvas.releasePointerCapture(event.pointerId);
+            } catch (e) {}
+            canvas.style.cursor = "grab";
+          }
+        });
+
+        canvas.addEventListener("pointerleave", function () {
+          if (!draggingNodeInfo) {
+            hoveredNodeId = null;
+          }
+        });
+      }
+
+      // =========================================================================
+      // IMAGE LOADER (FILE PICKER, DRAG & DROP, CTRL+V PASTE) + SELF-CONTAINED HTML
+      // =========================================================================
+      function processIncomingImageFile(file) {
+        if (!file || !file.type || !file.type.startsWith("image/")) {
+          showToast("Please select a valid JPEG or PNG image file");
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = function (loadEvent) {
+          const dataUrl = String(loadEvent.target.result || "");
+          if (!dataUrl) return;
+          applyMapImageDataUrl(dataUrl);
+          saveMapToIdb(dataUrl)
+            .then(function () {
+              showToast("Realistic treasure map loaded & cached in IndexedDB!");
+            })
+            .catch(function () {
+              showToast("Realistic treasure map loaded onto canvas!");
+            });
+        };
+        reader.readAsDataURL(file);
+      }
+
+      const inputMapImg = document.getElementById("input-map-image");
+      if (inputMapImg) {
+        inputMapImg.addEventListener("change", function (event) {
+          const file = event.target.files && event.target.files[0];
+          if (file) processIncomingImageFile(file);
+          event.target.value = "";
+        });
+      }
+
+      const btnHeroChooseMap = document.getElementById("btn-hero-choose-map");
+      if (btnHeroChooseMap && inputMapImg) {
+        btnHeroChooseMap.addEventListener("click", function () {
+          inputMapImg.click();
+        });
+      }
+
+      const btnDismissLoader = document.getElementById("btn-dismiss-loader");
+      if (btnDismissLoader) {
+        btnDismissLoader.addEventListener("click", function () {
+          const loaderOverlay = document.getElementById("map-loader-overlay");
+          if (loaderOverlay) loaderOverlay.classList.add("hidden");
+        });
+      }
+
+      const canvasWrap = document.getElementById("canvas-wrapper");
+      if (canvasWrap) {
+        canvasWrap.addEventListener("dragover", function (event) {
+          event.preventDefault();
+          canvasWrap.classList.add("canvas-drag-over");
+        });
+        canvasWrap.addEventListener("dragleave", function () {
+          canvasWrap.classList.remove("canvas-drag-over");
+        });
+        canvasWrap.addEventListener("drop", function (event) {
+          event.preventDefault();
+          canvasWrap.classList.remove("canvas-drag-over");
+          const files = event.dataTransfer && event.dataTransfer.files;
+          if (files && files[0]) processIncomingImageFile(files[0]);
+        });
+      }
+
+      window.addEventListener("paste", function (event) {
+        const items = event.clipboardData && event.clipboardData.items;
+        if (!items) return;
+        for (let i = 0; i < items.length; i += 1) {
+          const item = items[i];
+          if (item.type && item.type.startsWith("image/")) {
+            const pastedFile = item.getAsFile();
+            if (pastedFile) {
+              processIncomingImageFile(pastedFile);
+              break;
+            }
+          }
+        }
+      });
+
+      // 1-Click Self-Contained HTML Bundler
+      const btnDownloadBundle = document.getElementById("btn-download-bundle");
+      if (btnDownloadBundle) {
+        btnDownloadBundle.addEventListener("click", function () {
+          try {
+            const clonedDoc = document.documentElement.cloneNode(true);
+            const bundleEl = clonedDoc.querySelector("#embedded-bundle");
+            if (bundleEl) {
+              const payload = {
+                state: state,
+                mapDataUrl: loadedMapDataUrl || ""
+              };
+              bundleEl.textContent = JSON.stringify(payload).replace(/</g, "\\u003c");
+            }
+            // Hide loader card inside the cloned file if map image is embedded
+            if (loadedMapDataUrl) {
+              const clonedLoader = clonedDoc.querySelector("#map-loader-overlay");
+              if (clonedLoader) clonedLoader.classList.add("hidden");
+            }
+            const serializedHtml = "<!DOCTYPE html>\n" + clonedDoc.outerHTML;
+            const blob = new Blob([serializedHtml], { type: "text/html;charset=utf-8" });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = "sherook_treasure_map_tracker.html";
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            showToast(loadedMapDataUrl
+              ? "Downloaded self-contained HTML with realistic map & progress embedded!"
+              : "Downloaded self-contained HTML with current progress!");
+          } catch (err) {
+            showToast("Unable to generate self-contained HTML file");
+          }
+        });
+      }
+
+      // =========================================================================
+      // COMMAND BAR, ISLAND INSPECTOR, TODAY QUEUE & 5x7 SWIMLANES
+      // =========================================================================
+      function renderCommandBar() {
+        const actionable = state.tasks.filter(function (t) { return !t.infoOnly; });
+        const completed = actionable.filter(function (t) { return t.done; });
+        const total = actionable.length;
+        const done = completed.length;
+        const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+
+        const ringCircle = document.getElementById("overall-ring-circle");
+        const ringText = document.getElementById("overall-ring-text");
+        const taskBadge = document.getElementById("overall-task-badge");
+
+        if (ringCircle) {
+          ringCircle.style.strokeDashoffset = String(RING_CIRCUMFERENCE * (1 - pct / 100));
+        }
+        if (ringText) ringText.textContent = pct + "%";
+        if (taskBadge) taskBadge.textContent = done + " / " + total + " tasks";
+
+        const pillsHost = document.getElementById("command-progress-pills");
+        if (!pillsHost) return;
+
+        const sunTasks = actionable.filter(function (t) { return t.day === "sun"; });
+        const sunDone = sunTasks.filter(function (t) { return t.done; }).length;
+        const sunTotal = sunTasks.length;
+        const sunPct = sunTotal > 0 ? Math.round((sunDone / sunTotal) * 100) : 0;
+
+        const todayPill =
+          '<div class="shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-xl bg-dusty-light border border-dusty/45">' +
+            '<span class="text-[11px] font-bold text-dusty-dark">★ Today (Sun 13):</span>' +
+            '<span class="text-[11px] font-bold text-ink">' + sunDone + '/' + sunTotal + '</span>' +
+            '<div class="w-12 h-1.5 bg-white rounded-full overflow-hidden">' +
+              '<div class="progress-fill h-full rounded-full bg-dusty" style="width:' + sunPct + '%;"></div>' +
+            '</div>' +
+          '</div>';
+
+        const islandPills = state.islands.map(function (island) {
+          const nDone = island.nodes.filter(function (n) { return n.status === "done"; }).length;
+          const nTotal = island.nodes.length;
+          const nPct = nTotal > 0 ? Math.round((nDone / nTotal) * 100) : 0;
+          const isSelected = island.id === state.selectedIslandId;
+          const barCol = nPct === 100 ? "#2E7D52" : island.color;
+          const btnCls = isSelected
+            ? "border-lavendar ring-1 ring-lavendar/40 bg-lavendar-light/55"
+            : "border-paper bg-white hover:bg-paper-parchment/55";
+
+          return (
+            '<button type="button" data-pill-island="' + island.id + '" class="cmd-island-pill shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-xl border transition cursor-pointer ' + btnCls + '">' +
+              '<span class="text-[11px] font-bold text-ink">' + escapeHtml(island.shortTitle) + '</span>' +
+              '<span class="text-[10px] font-bold" style="color:' + barCol + ';">' + nDone + '/' + nTotal + '</span>' +
+              '<div class="w-10 h-1.5 bg-[#E6E3DC] rounded-full overflow-hidden">' +
+                '<div class="progress-fill h-full rounded-full" style="width:' + nPct + '%; background-color:' + barCol + ';"></div>' +
+              '</div>' +
+            '</button>'
+          );
+        }).join("");
+
+        pillsHost.innerHTML = todayPill + islandPills;
+      }
+
+      function renderIslandQuickBar() {
+        const bar = document.getElementById("island-quick-bar");
+        if (!bar) return;
+
+        bar.innerHTML = state.islands.map(function (island) {
+          const isSelected = island.id === state.selectedIslandId;
+          const doneCount = island.nodes.filter(function (n) { return n.status === "done"; }).length;
+          const totalCount = island.nodes.length;
+          const allDone = doneCount === totalCount && totalCount > 0;
+
+          let cls = "bg-paper-cream text-ink border-paper hover:bg-dusty-light";
+          if (isSelected) cls = "bg-lavendar text-white border-lavendar shadow-2xs";
+          else if (allDone) cls = "bg-done-bg text-done-text border-done-border";
+
+          return (
+            '<button type="button" data-select-island="' + island.id + '" class="island-tab-btn px-3 py-1.5 rounded-xl border text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ' + cls + '">' +
+              '<span>' + escapeHtml(island.shortTitle) + '</span>' +
+              '<span class="px-1.5 py-0.2 rounded-md text-[10px] font-bold ' + (isSelected ? "bg-white/20 text-white" : "bg-black/5") + '">' +
+                doneCount + '/' + totalCount +
+              '</span>' +
+            '</button>'
+          );
+        }).join("");
+      }
+
+      function renderExpeditionInspector() {
+        const card = document.getElementById("expedition-inspector-card");
+        if (!card) return;
+
+        const island = state.islands.find(function (i) { return i.id === state.selectedIslandId; }) || state.islands[0];
+        if (!island) return;
+
+        const activeNode = island.nodes.find(function (n) { return n.id === state.selectedNodeId; }) || island.nodes[1] || island.nodes[0];
+        const doneNodes = island.nodes.filter(function (n) { return n.status === "done"; }).length;
+        const totalNodes = island.nodes.length;
+        const pct = totalNodes > 0 ? Math.round((doneNodes / totalNodes) * 100) : 0;
+
+        // Find node with subtasks on this island
+        const subtaskHostNode = (activeNode && Array.isArray(activeNode.subtasks) && activeNode.subtasks.length > 0)
+          ? activeNode
+          : island.nodes.find(function (n) { return Array.isArray(n.subtasks) && n.subtasks.length > 0; });
+
+        const nodesHtml = island.nodes.map(function (nd) {
+          const isCurrent = activeNode && nd.id === activeNode.id;
+          const isDone = nd.status === "done";
+          const isAct = nd.status === "active";
+
+          const rowCls = isDone
+            ? "bg-done-bg/90 border-done-border text-done-text"
+            : isCurrent
+              ? "bg-paper-cream border-lavendar text-ink shadow-2xs"
+              : "bg-white border-paper text-ink-muted hover:border-lavendar/50";
+
+          const boxIcon = isDone
+            ? '<span class="mt-0.5 w-4 h-4 rounded-[5px] bg-done-accent text-white inline-flex items-center justify-center shrink-0">' +
+                '<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' +
+              '</span>'
+            : '<span class="mt-0.5 w-4 h-4 rounded-[5px] bg-white border-[1.5px] ' + (isAct ? 'border-amber-500' : 'border-lavendar/70') + ' inline-flex items-center justify-center shrink-0"></span>';
+
+          const statusBadge = isDone
+            ? '<span class="px-1.5 py-0.2 rounded-full bg-done-accent text-white text-[9px] font-bold">✓ DONE</span>'
+            : isAct
+              ? '<span class="px-1.5 py-0.2 rounded-full bg-amber-500 text-white text-[9px] font-bold">★ ACTIVE</span>'
+              : "";
+
+          const deleteCustomHtml = nd.customPoint
+            ? '<button type="button" data-delete-point-id="' + nd.id + '" title="Delete custom waypoint" class="delete-point-btn ml-1.5 text-xs font-bold text-overcast hover:text-red-600 px-1 cursor-pointer">&times;</button>'
+            : "";
+
+          return (
+            '<div data-toggle-node-id="' + nd.id + '" class="toggle-node-row p-2.5 rounded-xl border flex items-start gap-2.5 cursor-pointer transition ' + rowCls + '">' +
+              boxIcon +
+              '<div class="min-w-0 flex-1">' +
+                '<div class="flex items-center justify-between gap-1">' +
+                  '<span class="text-xs font-bold leading-snug ' + (isDone ? "line-through opacity-90" : "") + '">' + escapeHtml(nd.title) + '</span>' +
+                  '<div class="flex items-center shrink-0">' + statusBadge + deleteCustomHtml + '</div>' +
+                '</div>' +
+                '<div class="text-[11px] opacity-85 mt-0.5 leading-snug">' + escapeHtml(nd.subtitle) + '</div>' +
+              '</div>' +
+            '</div>'
+          );
+        }).join("");
+
+        let subtasksHtml = "";
+        if (subtaskHostNode && Array.isArray(subtaskHostNode.subtasks) && subtaskHostNode.subtasks.length > 0) {
+          const subRows = subtaskHostNode.subtasks.map(function (sub) {
+            const subCls = sub.done
+              ? "bg-done-bg border-done-border text-done-text"
+              : "bg-paper-cream border-paper text-ink hover:border-lavendar";
+
+            const box = sub.done
+              ? '<span class="w-4 h-4 rounded-[5px] bg-done-accent text-white inline-flex items-center justify-center shrink-0">' +
+                  '<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' +
+                '</span>'
+              : '<span class="w-4 h-4 rounded-[5px] bg-white border-[1.5px] border-lavendar/70 inline-flex items-center justify-center shrink-0"></span>';
+
+            return (
+              '<button type="button" data-sub-island="' + island.id + '" data-sub-node="' + subtaskHostNode.id + '" data-sub-id="' + sub.id + '" class="subtask-toggle-btn w-full text-left p-2.5 rounded-xl border flex items-center gap-2.5 transition cursor-pointer ' + subCls + '">' +
+                box +
+                '<span class="text-xs font-semibold leading-snug ' + (sub.done ? "line-through opacity-90" : "") + '">' + escapeHtml(sub.label) + '</span>' +
+              '</button>'
+            );
+          }).join("");
+
+          subtasksHtml =
+            '<div class="pt-3 border-t border-paper space-y-2">' +
+              '<span class="block text-[10px] font-bold uppercase tracking-wider text-lavendar-dark">Active Week Checkpoints (Two-Way Synced)</span>' +
+              '<div class="space-y-1.5">' + subRows + '</div>' +
+            '</div>';
+        }
+
+        card.innerHTML =
+          '<div class="flex items-start justify-between gap-2 pb-3 border-b border-paper">' +
+            '<div>' +
+              '<span class="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider text-white mb-1" style="background-color:' + island.color + ';">' +
+                'Island Trail Inspector' +
+              '</span>' +
+              '<h3 class="font-cinzel text-sm sm:text-base font-bold text-ink">' + escapeHtml(island.title) + '</h3>' +
+            '</div>' +
+            '<span class="px-2.5 py-1 rounded-xl bg-paper-parchment border border-paper text-xs font-bold text-ink shrink-0">' +
+              doneNodes + '/' + totalNodes + ' (' + pct + '%)' +
+            '</span>' +
+          '</div>' +
+
+          '<div class="w-full h-2 bg-[#E8E4DC] rounded-full overflow-hidden">' +
+            '<div class="progress-fill h-full rounded-full" style="width:' + pct + '%; background-color:' + (pct === 100 ? "#2E7D52" : island.color) + ';"></div>' +
+          '</div>' +
+
+          '<div class="space-y-2">' +
+            '<span class="block text-[10px] font-bold uppercase tracking-wider text-ink-muted">Waypoints (Click to Toggle Status)</span>' +
+            nodesHtml +
+          '</div>' +
+
+          subtasksHtml;
+      }
+
+      function renderTodayQueue() {
+        const container = document.getElementById("today-focus-card");
+        if (!container) return;
+
+        const sunTasks = state.tasks.filter(function (t) { return t.day === "sun" && !t.infoOnly; });
+        const doneCount = sunTasks.filter(function (t) { return t.done; }).length;
+        const totalCount = sunTasks.length;
+        const pct = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0;
+
+        const groupsHtml = PHASES.map(function (phase) {
+          const items = sunTasks.filter(function (t) { return t.phase === phase.id; });
+          if (items.length === 0) return "";
+
+          const cards = items.map(function (task) {
+            const cls = task.done
+              ? "is-done bg-done-bg border-done-border text-done-text"
+              : "bg-paper-cream border-paper hover:border-dusty text-ink";
+
+            const box = task.done
+              ? '<span class="mt-0.5 w-4 h-4 rounded-[5px] bg-done-accent text-white inline-flex items-center justify-center shrink-0">' +
+                  '<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' +
+                '</span>'
+              : '<span class="mt-0.5 w-4 h-4 rounded-[5px] bg-white border-[1.5px] border-dusty/70 inline-flex items-center justify-center shrink-0"></span>';
+
+            return (
+              '<div role="checkbox" aria-checked="' + (task.done ? "true" : "false") + '" tabindex="0" data-task-id="' + task.id + '" class="task-toggle-card task-card border px-3 py-2 flex items-start gap-2.5 cursor-pointer ' + cls + '">' +
+                box +
+                '<span class="task-label text-xs font-semibold leading-snug">' + escapeHtml(task.text) + '</span>' +
+              '</div>'
+            );
+          }).join("");
+
+          return (
+            '<div class="space-y-1.5">' +
+              '<div class="text-[10px] font-bold uppercase tracking-wider text-ink-muted">' + escapeHtml(phase.shortLabel) + '</div>' +
+              '<div class="space-y-1.5">' + cards + '</div>' +
+            '</div>'
+          );
+        }).join("");
+
+        container.innerHTML =
+          '<div class="flex items-start justify-between gap-2 pb-3 border-b border-paper">' +
+            '<div>' +
+              '<span class="inline-block px-2 py-0.5 rounded-md bg-dusty text-white text-[10px] font-bold uppercase tracking-wider mb-1">Active Day Queue</span>' +
+              '<h3 class="font-cinzel text-base font-bold text-ink">Today • Sun, Dec 13</h3>' +
+            '</div>' +
+            '<span class="px-2.5 py-1 rounded-xl bg-paper-parchment border border-paper text-xs font-bold text-ink">' +
+              doneCount + '/' + totalCount + ' (' + pct + '%)' +
+            '</span>' +
+          '</div>' +
+
+          '<div class="w-full h-2 bg-[#E8E4DC] rounded-full overflow-hidden">' +
+            '<div class="progress-fill h-full rounded-full bg-dusty" style="width:' + pct + '%;"></div>' +
+          '</div>' +
+
+          '<div class="space-y-3 max-h-[360px] overflow-y-auto pr-1">' +
+            groupsHtml +
+          '</div>';
+      }
+
+      function getTaskCardStyle(task) {
+        if (task.infoOnly) {
+          return "bg-[#EFECE6] border-dashed border-[#C2BDB4] text-ink-muted cursor-default";
+        }
+        if (task.done) {
+          return "is-done bg-done-bg border-done-border text-done-text cursor-pointer";
+        }
+        if (task.accent === "dusty") {
+          return "bg-dusty-light/70 border-dusty/45 text-ink cursor-pointer";
+        }
+        if (task.accent === "lavendar") {
+          return "bg-lavendar-light/80 border-lavendar/45 text-ink cursor-pointer";
+        }
+        return "bg-overcast-light/85 border-overcast/50 text-ink cursor-pointer";
+      }
+
+      function renderSwimlaneMatrix() {
+        const container = document.getElementById("swimlane-matrix");
+        if (!container) return;
+
+        const visibleDays = state.filter === "today"
+          ? DAYS.filter(function (d) { return d.id === "sun"; })
+          : DAYS;
+        const colCount = visibleDays.length;
+
+        const dayHeadersHtml =
+          '<div class="grid border-b border-paper bg-paper-cream" style="grid-template-columns: repeat(' + colCount + ', minmax(0, 1fr));">' +
+            visibleDays.map(function (day) {
+              const dTasks = state.tasks.filter(function (t) { return t.day === day.id && !t.infoOnly; });
+              const dDone = dTasks.filter(function (t) { return t.done; }).length;
+              const dTotal = dTasks.length;
+              const dPct = dTotal > 0 ? Math.round((dDone / dTotal) * 100) : 0;
+              const todayHighlight = day.isToday ? "bg-dusty-light/30 ring-2 ring-inset ring-dusty/35" : "";
+              const barBg = dPct === 100 ? "#2E7D52" : day.headerBg;
+
+              return (
+                '<div class="p-3 border-r last:border-r-0 border-paper flex flex-col justify-between ' + todayHighlight + '">' +
+                  '<div class="flex items-center justify-between gap-1.5">' +
+                    '<span class="px-2.5 py-1 rounded-lg text-white text-xs font-bold tracking-wide" style="background-color:' + day.headerBg + ';">' +
+                      escapeHtml(day.label) +
+                    '</span>' +
+                    '<span class="text-[11px] font-bold text-ink-muted">' +
+                      (day.isToday ? "★ " + escapeHtml(day.role) : escapeHtml(day.role)) +
+                    '</span>' +
+                  '</div>' +
+                  '<div class="mt-2.5">' +
+                    '<div class="flex items-center justify-between text-[11px] font-bold mb-1">' +
+                      '<span class="text-ink-muted">' + dDone + '/' + dTotal + ' done</span>' +
+                      '<span style="color:' + barBg + ';">' + dPct + '%</span>' +
+                    '</div>' +
+                    '<div class="w-full h-2 bg-[#E5E1D9] rounded-full overflow-hidden">' +
+                      '<div class="progress-fill h-full rounded-full" style="width:' + dPct + '%; background-color:' + barBg + ';"></div>' +
+                    '</div>' +
+                  '</div>' +
+                '</div>'
+              );
+            }).join("") +
+          '</div>';
+
+        const phaseRowsHtml = PHASES.map(function (phase) {
+          const pActionable = state.tasks.filter(function (t) { return t.phase === phase.id && !t.infoOnly; });
+          const pDone = pActionable.filter(function (t) { return t.done; }).length;
+          const pTotal = pActionable.length;
+          const pPct = pTotal > 0 ? Math.round((pDone / pTotal) * 100) : 0;
+          const pFill = pPct === 100 ? "#2E7D52" : phase.barColor;
+
+          const banner =
+            '<div class="px-4 py-2 bg-paper-parchment border-y border-paper flex flex-wrap items-center justify-between gap-3">' +
+              '<span class="text-xs font-bold uppercase tracking-wider text-ink">' + escapeHtml(phase.bannerTitle) + '</span>' +
+              '<div class="flex items-center gap-3">' +
+                '<div class="flex items-center gap-2">' +
+                  '<span class="text-[11px] font-bold" style="color:' + pFill + ';">' + pDone + '/' + pTotal + ' (' + pPct + '%)</span>' +
+                  '<div class="w-20 h-1.5 bg-white rounded-full overflow-hidden border border-paper">' +
+                    '<div class="progress-fill h-full rounded-full" style="width:' + pPct + '%; background-color:' + pFill + ';"></div>' +
+                  '</div>' +
+                '</div>' +
+                '<button type="button" data-add-phase="' + phase.id + '" class="add-phase-btn text-[11px] font-bold text-lavendar-dark hover:text-dusty-dark transition cursor-pointer">+ Add</button>' +
+              '</div>' +
+            '</div>';
+
+          const cells =
+            '<div class="grid bg-paper-cream/55" style="grid-template-columns: repeat(' + colCount + ', minmax(0, 1fr));">' +
+              visibleDays.map(function (day) {
+                let items = state.tasks.filter(function (t) {
+                  return t.day === day.id && t.phase === phase.id;
+                });
+
+                if (state.filter === "remaining") {
+                  items = items.filter(function (t) {
+                    return !t.done && !t.infoOnly;
+                  });
+                }
+
+                const todayTint = day.isToday ? "bg-dusty-light/15" : "";
+
+                if (items.length === 0) {
+                  return (
+                    '<div class="p-2.5 border-r last:border-r-0 border-paper flex items-center justify-center min-h-[72px] ' + todayTint + '">' +
+                      '<span class="text-[11px] text-overcast italic">No remaining items</span>' +
+                    '</div>'
+                  );
+                }
+
+                const cardsHtml = items.map(function (task) {
+                  const styleCls = getTaskCardStyle(task);
+
+                  if (task.infoOnly) {
+                    return (
+                      '<div class="task-card border px-2.5 py-2 flex items-start gap-2 ' + styleCls + '">' +
+                        '<span class="mt-0.5 w-4 h-4 rounded-md bg-overcast/25 text-ink-muted inline-flex items-center justify-center text-[10px] font-bold shrink-0">i</span>' +
+                        '<span class="text-xs font-medium leading-snug">' + escapeHtml(task.text) + '</span>' +
+                      '</div>'
+                    );
+                  }
+
+                  const boxIcon = task.done
+                    ? '<span class="mt-0.5 w-4 h-4 rounded-[5px] bg-done-accent text-white inline-flex items-center justify-center shrink-0">' +
+                        '<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' +
+                      '</span>'
+                    : '<span class="mt-0.5 w-4 h-4 rounded-[5px] bg-white border-[1.5px] border-lavendar/70 inline-flex items-center justify-center shrink-0"></span>';
+
+                  const removeBtn = task.custom
+                    ? '<button type="button" data-delete-id="' + task.id + '" title="Delete custom task" class="delete-task-btn opacity-0 group-hover:opacity-100 text-xs font-bold text-overcast hover:text-red-600 px-1 transition cursor-pointer">&times;</button>'
+                    : "";
+
+                  return (
+                    '<div role="checkbox" aria-checked="' + (task.done ? "true" : "false") + '" tabindex="0" data-task-id="' + task.id + '" class="task-toggle-card group task-card border px-2.5 py-2 flex items-start justify-between gap-1.5 ' + styleCls + '">' +
+                      '<div class="flex items-start gap-2 min-w-0">' +
+                        boxIcon +
+                        '<span class="task-label text-xs font-semibold leading-snug break-words">' + escapeHtml(task.text) + '</span>' +
+                      '</div>' +
+                      removeBtn +
+                    '</div>'
+                  );
+                }).join("");
+
+                return (
+                  '<div class="p-2.5 border-r last:border-r-0 border-paper flex flex-col gap-2 min-h-[72px] ' + todayTint + '">' +
+                    cardsHtml +
+                  '</div>'
+                );
+              }).join("") +
+            '</div>';
+
+          return banner + cells;
+        }).join("");
+
+        container.innerHTML = dayHeadersHtml + phaseRowsHtml;
+      }
+
+      function syncViewAndControls() {
+        const mapWorkspace = document.getElementById("section-map-workspace");
+        const swimWorkspace = document.getElementById("section-swimlanes-workspace");
+
+        if (mapWorkspace) {
+          mapWorkspace.style.display = (state.viewMode === "swimlanes") ? "none" : "grid";
+        }
+        if (swimWorkspace) {
+          swimWorkspace.style.display = (state.viewMode === "focus") ? "none" : "block";
+        }
+
+        document.querySelectorAll(".view-tab-btn").forEach(function (btn) {
+          const isMatch = btn.getAttribute("data-view") === state.viewMode;
+          if (isMatch) {
+            btn.className = "view-tab-btn px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer bg-dusty text-white shadow-2xs";
+          } else {
+            btn.className = "view-tab-btn px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer text-ink-muted hover:text-ink";
+          }
+        });
+
+        document.querySelectorAll(".filter-btn").forEach(function (btn) {
+          const isMatch = btn.getAttribute("data-filter") === state.filter;
+          if (isMatch) {
+            btn.className = "filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer bg-lavendar text-white";
+          } else {
+            btn.className = "filter-btn px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer bg-white text-ink border border-paper hover:bg-dusty-light";
+          }
+        });
+
+        const overlaySel = document.getElementById("select-overlay-mode");
+        if (overlaySel) overlaySel.value = state.overlayMode;
+      }
+
+      function renderAll() {
+        syncNodesFromSwimlanes();
+        renderCommandBar();
+        renderIslandQuickBar();
+        renderExpeditionInspector();
+        renderTodayQueue();
+        renderSwimlaneMatrix();
+        syncViewAndControls();
+      }
+
+      function toggleTask(taskId) {
+        const target = state.tasks.find(function (t) { return t.id === taskId; });
+        if (!target || target.infoOnly) return;
+        target.done = !target.done;
+        syncNodesFromSwimlanes();
+        saveState();
+        renderAll();
+      }
+
+      function deleteCustomTask(taskId) {
+        state.tasks = state.tasks.filter(function (t) { return t.id !== taskId; });
+        saveState();
+        renderAll();
+        showToast("Custom task deleted");
+      }
+
+      function initNotes() {
+        const fields = [
+          { id: "note-takeaways", key: "takeaways" },
+          { id: "note-blockers", key: "blockers" },
+          { id: "note-improvements", key: "improvements" }
+        ];
+        const statusEl = document.getElementById("notes-status");
+
+        fields.forEach(function (item) {
+          const el = document.getElementById(item.id);
+          if (!el) return;
+          el.value = state.notes[item.key] || "";
+          el.addEventListener("input", function () {
+            state.notes[item.key] = el.value;
+            saveState();
+            if (statusEl) statusEl.textContent = "✓ Auto-saved locally";
+          });
+        });
+      }
+
+      // Draw / Move Points Mode Toggle
+      const btnToggleEdit = document.getElementById("btn-toggle-edit-points");
+      const editLabel = document.getElementById("edit-points-label");
+      const editBanner = document.getElementById("edit-points-banner");
+
+      if (btnToggleEdit) {
+        btnToggleEdit.addEventListener("click", function () {
+          editPointsMode = !editPointsMode;
+          if (editPointsMode) {
+            btnToggleEdit.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500 text-white border border-amber-600 text-xs font-bold shadow-2xs transition cursor-pointer";
+            if (editLabel) editLabel.textContent = "Draw / Move: ON";
+            if (editBanner) editBanner.classList.remove("hidden");
+            showToast("Draw / Move Points ON: Drag pins or click canvas to add a custom waypoint");
+          } else {
+            btnToggleEdit.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-lavendar-light hover:bg-lavendar text-lavendar-dark hover:text-white border border-lavendar/35 text-xs font-bold transition cursor-pointer";
+            if (editLabel) editLabel.textContent = "Draw / Move Points";
+            if (editBanner) editBanner.classList.add("hidden");
+          }
+        });
+      }
+
+      // Export Annotated PNG
+      const btnExportPng = document.getElementById("btn-export-png");
+      if (btnExportPng && canvas) {
+        btnExportPng.addEventListener("click", function () {
+          try {
+            renderCanvasScene(performance.now());
+            const dataUrl = canvas.toDataURL("image/png");
+            const link = document.createElement("a");
+            link.href = dataUrl;
+            link.download = "december-treasure-map-annotated.png";
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast("Annotated PNG exported!");
+          } catch (err) {
+            showToast("Unable to export PNG in this browser context");
+          }
+        });
+      }
+
+      // Add Custom Waypoint Modal
+      function openAddPointModal() {
+        const modal = document.getElementById("add-point-modal");
+        const coordsLbl = document.getElementById("new-point-coords-label");
+        const islSel = document.getElementById("select-point-island");
+        const titleInp = document.getElementById("input-point-title");
+        const subInp = document.getElementById("input-point-subtitle");
+        const statusSel = document.getElementById("select-point-status");
+        const colInp = document.getElementById("input-point-color");
+
+        if (coordsLbl) {
+          coordsLbl.textContent = "Normalized Coords: (" + pendingNewCoords.x.toFixed(3) + ", " + pendingNewCoords.y.toFixed(3) + ")";
+        }
+        const currentIsl = state.islands.find(function (i) { return i.id === state.selectedIslandId; }) || state.islands[0];
+        if (islSel && currentIsl) islSel.value = currentIsl.id;
+        if (titleInp) titleInp.value = "";
+        if (subInp) subInp.value = "";
+        if (statusSel) statusSel.value = "active";
+        if (colInp && currentIsl) colInp.value = currentIsl.color;
+
+        if (modal) {
+          modal.classList.remove("hidden");
+          modal.classList.add("flex");
+        }
+        if (titleInp) setTimeout(function () { titleInp.focus(); }, 40);
+      }
+
+      function closeAddPointModal() {
+        const modal = document.getElementById("add-point-modal");
+        if (modal) {
+          modal.classList.add("hidden");
+          modal.classList.remove("flex");
+        }
+      }
+
+      const btnClosePtModal = document.getElementById("btn-close-point-modal");
+      const btnCancelPtModal = document.getElementById("btn-cancel-point-modal");
+      const addPtForm = document.getElementById("add-point-form");
+
+      if (btnClosePtModal) btnClosePtModal.addEventListener("click", closeAddPointModal);
+      if (btnCancelPtModal) btnCancelPtModal.addEventListener("click", closeAddPointModal);
+
+      if (addPtForm) {
+        addPtForm.addEventListener("submit", function (event) {
+          event.preventDefault();
+          const islId = document.getElementById("select-point-island").value;
+          const title = document.getElementById("input-point-title").value.trim();
+          const subtitle = document.getElementById("input-point-subtitle").value.trim();
+          const status = document.getElementById("select-point-status").value;
+          const customColor = document.getElementById("input-point-color").value;
+
+          if (!title) return;
+          const island = state.islands.find(function (i) { return i.id === islId; });
+          if (!island) return;
+
+          const newId = "custom_pt_" + Date.now();
+          island.nodes.push({
+            id: newId,
+            x: pendingNewCoords.x,
+            y: pendingNewCoords.y,
+            status: status,
+            title: title,
+            subtitle: subtitle || "Custom Expedition Waypoint",
+            customColor: customColor,
+            customPoint: true
+          });
+
+          state.selectedIslandId = island.id;
+          state.selectedNodeId = newId;
+          saveState();
+          renderAll();
+          closeAddPointModal();
+          showToast("Custom waypoint added to map");
+        });
+      }
+
+      // Event Delegation
+      const cmdPillsHost = document.getElementById("command-progress-pills");
+      if (cmdPillsHost) {
+        cmdPillsHost.addEventListener("click", function (event) {
+          const pill = event.target.closest(".cmd-island-pill");
+          if (!pill) return;
+          const islId = pill.getAttribute("data-pill-island");
+          const island = state.islands.find(function (i) { return i.id === islId; });
+          if (island) {
+            state.selectedIslandId = island.id;
+            const activeOrSecond = island.nodes.find(function (n) { return n.status === "active"; }) || island.nodes[1] || island.nodes[0];
+            if (activeOrSecond) state.selectedNodeId = activeOrSecond.id;
+            if (state.viewMode === "swimlanes") state.viewMode = "focus";
+            saveState();
+            renderAll();
+          }
+        });
+      }
+
+      const quickBar = document.getElementById("island-quick-bar");
+      if (quickBar) {
+        quickBar.addEventListener("click", function (event) {
+          const btn = event.target.closest(".island-tab-btn");
+          if (!btn) return;
+          const islId = btn.getAttribute("data-select-island");
+          const island = state.islands.find(function (i) { return i.id === islId; });
+          if (island) {
+            state.selectedIslandId = island.id;
+            const activeOrSecond = island.nodes.find(function (n) { return n.status === "active"; }) || island.nodes[1] || island.nodes[0];
+            if (activeOrSecond) state.selectedNodeId = activeOrSecond.id;
+            saveState();
+            renderIslandQuickBar();
+            renderExpeditionInspector();
+            renderCommandBar();
+          }
+        });
+      }
+
+      const inspectorCard = document.getElementById("expedition-inspector-card");
+      if (inspectorCard) {
+        inspectorCard.addEventListener("click", function (event) {
+          const delBtn = event.target.closest(".delete-point-btn");
+          if (delBtn) {
+            event.stopPropagation();
+            const ptId = delBtn.getAttribute("data-delete-point-id");
+            if (ptId) deleteCustomWaypoint(state.selectedIslandId, ptId);
+            return;
+          }
+
+          const subBtn = event.target.closest(".subtask-toggle-btn");
+          if (subBtn) {
+            const islId = subBtn.getAttribute("data-sub-island");
+            const ndId = subBtn.getAttribute("data-sub-node");
+            const sbId = subBtn.getAttribute("data-sub-id");
+            if (islId && ndId && sbId) toggleSubtaskAndSync(islId, ndId, sbId);
+            return;
+          }
+
+          const nodeRow = event.target.closest(".toggle-node-row");
+          if (nodeRow) {
+            const ndId = nodeRow.getAttribute("data-toggle-node-id");
+            if (ndId) {
+              state.selectedNodeId = ndId;
+              toggleNodeDoneStatus(state.selectedIslandId, ndId);
+            }
+          }
+        });
+      }
+
+      const todayCard = document.getElementById("today-focus-card");
+      if (todayCard) {
+        todayCard.addEventListener("click", function (event) {
+          const card = event.target.closest(".task-toggle-card");
+          if (card) {
+            const tid = card.getAttribute("data-task-id");
+            if (tid) toggleTask(tid);
+          }
+        });
+      }
+
+      const overlaySelect = document.getElementById("select-overlay-mode");
+      if (overlaySelect) {
+        overlaySelect.addEventListener("change", function () {
+          state.overlayMode = overlaySelect.value;
+          saveState();
+        });
+      }
+
+      document.querySelectorAll(".view-tab-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          state.viewMode = btn.getAttribute("data-view") || "focus";
+          saveState();
+          syncViewAndControls();
+        });
+      });
+
+      document.querySelectorAll(".filter-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          state.filter = btn.getAttribute("data-filter") || "all";
+          saveState();
+          renderAll();
+        });
+      });
+
+      const matrixHost = document.getElementById("swimlane-matrix");
+      if (matrixHost) {
+        matrixHost.addEventListener("click", function (event) {
+          const delBtn = event.target.closest(".delete-task-btn");
+          if (delBtn) {
+            event.stopPropagation();
+            const delId = delBtn.getAttribute("data-delete-id");
+            if (delId) deleteCustomTask(delId);
+            return;
+          }
+
+          const addBtn = event.target.closest(".add-phase-btn");
+          if (addBtn) {
+            openAddModal(addBtn.getAttribute("data-add-phase") || "p3");
+            return;
+          }
+
+          const card = event.target.closest(".task-toggle-card");
+          if (card) {
+            const tid = card.getAttribute("data-task-id");
+            if (tid) toggleTask(tid);
+          }
+        });
+
+        matrixHost.addEventListener("keydown", function (event) {
+          if (event.key === "Enter" || event.key === " ") {
+            const card = event.target.closest(".task-toggle-card");
+            if (card) {
+              event.preventDefault();
+              const tid = card.getAttribute("data-task-id");
+              if (tid) toggleTask(tid);
+            }
+          }
+        });
+      }
+
+      // Add Custom Swimlane Task Modal
+      function openAddModal(defaultPhase) {
+        const phaseSel = document.getElementById("select-task-phase");
+        const titleInp = document.getElementById("input-task-title");
+        const modal = document.getElementById("add-modal");
+        if (phaseSel && defaultPhase) phaseSel.value = defaultPhase;
+        if (titleInp) titleInp.value = "";
+        if (modal) {
+          modal.classList.remove("hidden");
+          modal.classList.add("flex");
+        }
+        if (titleInp) setTimeout(function () { titleInp.focus(); }, 40);
+      }
+
+      function closeAddModal() {
+        const modal = document.getElementById("add-modal");
+        if (modal) {
+          modal.classList.add("hidden");
+          modal.classList.remove("flex");
+        }
+      }
+
+      const btnOpenAdd = document.getElementById("btn-open-add");
+      const btnCloseAdd = document.getElementById("btn-close-add");
+      const btnCancelAdd = document.getElementById("btn-cancel-add");
+      const addTaskForm = document.getElementById("add-task-form");
+
+      if (btnOpenAdd) btnOpenAdd.addEventListener("click", function () { openAddModal("p3"); });
+      if (btnCloseAdd) btnCloseAdd.addEventListener("click", closeAddModal);
+      if (btnCancelAdd) btnCancelAdd.addEventListener("click", closeAddModal);
+
+      if (addTaskForm) {
+        addTaskForm.addEventListener("submit", function (event) {
+          event.preventDefault();
+          const titleInp = document.getElementById("input-task-title");
+          const daySel = document.getElementById("select-task-day");
+          const phaseSel = document.getElementById("select-task-phase");
+          const accSel = document.getElementById("select-task-accent");
+
+          const text = titleInp ? titleInp.value.trim() : "";
+          if (!text) return;
+
+          state.tasks.push({
+            id: "custom-" + Date.now(),
+            day: daySel ? daySel.value : "sun",
+            phase: phaseSel ? phaseSel.value : "p3",
+            accent: accSel ? accSel.value : "dusty",
+            text: text,
+            done: false,
+            infoOnly: false,
+            custom: true
+          });
+
+          saveState();
+          renderAll();
+          closeAddModal();
+          showToast("Custom swimlane task added");
+        });
+      }
+
+      // Reset Demo State Modal
+      const resetModal = document.getElementById("reset-modal");
+      const btnOpenReset = document.getElementById("btn-open-reset");
+      const btnCancelReset = document.getElementById("btn-cancel-reset");
+      const btnConfirmReset = document.getElementById("btn-confirm-reset");
+
+      if (btnOpenReset && resetModal) {
+        btnOpenReset.addEventListener("click", function () {
+          resetModal.classList.remove("hidden");
+          resetModal.classList.add("flex");
+        });
+      }
+      if (btnCancelReset && resetModal) {
+        btnCancelReset.addEventListener("click", function () {
+          resetModal.classList.add("hidden");
+          resetModal.classList.remove("flex");
+        });
+      }
+      if (btnConfirmReset && resetModal) {
+        btnConfirmReset.addEventListener("click", function () {
+          state = createDefaultState();
+          saveState();
+          initNotes();
+          renderAll();
+          resetModal.classList.add("hidden");
+          resetModal.classList.remove("flex");
+          showToast("Restored to pre-loaded Sunday state");
+        });
+      }
+
+      // Export & Import JSON
+      const btnExport = document.getElementById("btn-export");
+      const inputImport = document.getElementById("input-import");
+
+      if (btnExport) {
+        btnExport.addEventListener("click", function () {
+          const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = "sherook-realistic-map-swimlanes-dec13-19.json";
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          URL.revokeObjectURL(url);
+          showToast("JSON backup exported");
+        });
+      }
+
+      if (inputImport) {
+        inputImport.addEventListener("change", function (event) {
+          const file = event.target.files && event.target.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = function (loadEvent) {
+            try {
+              const imported = JSON.parse(loadEvent.target.result);
+              if (!imported || !Array.isArray(imported.tasks) || !Array.isArray(imported.islands)) {
+                throw new Error("Invalid backup file");
+              }
+              const fallback = createDefaultState();
+              state = {
+                tasks: imported.tasks,
+                islands: imported.islands,
+                notes: Object.assign({}, fallback.notes, imported.notes || {}),
+                selectedIslandId: imported.selectedIslandId || "fiqh",
+                selectedNodeId: imported.selectedNodeId || "fiqh_w2",
+                overlayMode: imported.overlayMode || "smart",
+                viewMode: imported.viewMode || "focus",
+                filter: imported.filter || "all"
+              };
+              saveState();
+              initNotes();
+              renderAll();
+              showToast("Backup imported successfully");
+            } catch (err) {
+              showToast("Invalid JSON backup file");
+            }
+          };
+          reader.readAsText(file);
+          event.target.value = "";
+        });
+      }
+
+      // Initial Boot
+      initNotes();
+      renderAll();
+      startCanvasLoop();
+
+      // Load embedded bundle image if present, otherwise check IndexedDB cache
+      if (embeddedBundle && embeddedBundle.mapDataUrl) {
+        applyMapImageDataUrl(embeddedBundle.mapDataUrl);
+      } else {
+        loadMapFromIdb()
+          .then(function (cachedDataUrl) {
+            if (cachedDataUrl) {
+              applyMapImageDataUrl(cachedDataUrl);
+            }
+          })
+          .catch(function () {
+            // Blueprint grid remains active until user loads JPEG
+          });
+      }
+    });
+  </script>
+</body>
+</html>
